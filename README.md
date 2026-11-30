@@ -210,7 +210,9 @@ Backend:
 | `DB_USER` | `kanbanflow` | Database user |
 | `DB_PASSWORD` | `kanbanflow` | Database password |
 | `DB_SYNCHRONIZE` | `true` unless `NODE_ENV=production` | Create/update schema from entities |
-| `JWT_SECRET` | dev secret | JWT signing secret — set this in production |
+| `NODE_ENV` | unset | `production` enables strict CORS and production defaults |
+| `JWT_SECRET` | **required** | JWT signing secret; startup fails when missing |
+| `CORS_ORIGINS` | empty (development reflects origins) | Comma-separated browser origins; required in production |
 | `GEMINI_API_KEY` | empty | Enables Gemini; empty uses the local fallback |
 | `GEMINI_MODEL` | `gemini-2.0-flash` | Gemini model |
 
@@ -221,7 +223,7 @@ Frontend:
 | `NEXT_PUBLIC_API_URL` | `http://localhost:3000` | NestJS API base URL |
 | `NEXT_PUBLIC_SOCKET_URL` | same as `NEXT_PUBLIC_API_URL` | Socket.IO URL |
 
-The backend reads `backend/.env` and the frontend reads `frontend/.env` (Next.js loads it automatically). In Docker, Compose injects those same files and only overrides `PORT`, `DB_HOST` and `DB_PORT` for container networking; `DB_NAME`, `DB_USER` and `DB_PASSWORD` are also needed by the PostgreSQL container, which is why Compose is run with `--env-file backend/.env`. The defaults listed above are the fallbacks hard-coded in the services. The `.env.example` files are kept only as variable references — nothing loads them.
+The backend reads `backend/.env` and the frontend reads `frontend/.env` (Next.js loads it automatically). In Docker, Compose injects those same files and only overrides `PORT`, `DB_HOST` and `DB_PORT` for container networking; `DB_NAME`, `DB_USER` and `DB_PASSWORD` are also needed by the PostgreSQL container, which is why Compose is run with `--env-file backend/.env`. The defaults listed above are the fallbacks used by the services; `JWT_SECRET` is required and `CORS_ORIGINS` is required in production. The `.env.example` files are kept only as variable references — nothing loads them.
 
 ## Data model
 
