@@ -39,6 +39,13 @@ export class BoardGateway
 
   /** boardId -> userId -> presence entry, deduplicated across tabs. */
   private readonly presence = new Map<string, Map<string, PresenceUser>>();
+  /** boardId -> userId -> socket ids, so a user stays online across tabs. */
+  private readonly sockets = new Map<
+    string,
+    Map<string, Set<string>>
+  >();
+  /** socketId -> boards the socket joined, used to clean up on disconnect. */
+  private readonly subscriptions = new Map<string, Set<string>>();
 
   @WebSocketServer()
   server: Server;
@@ -92,10 +99,12 @@ export class BoardGateway
     }
 
     await client.join(this.room(boardId));
-    this.track(boardId, user);
+    const isNewUser = this.track(boardId, user, client.id);
 
     client.emit('presence:sync', this.participants(boardId));
-    client.to(this.room(boardId)).emit('presence:join', user);
+    if (isNewUser) {
+      client.to(this.room(boardId)).emit('presence:join', user);
+    }
   }
 
   @SubscribeMessage('board:leave')
@@ -104,9 +113,19 @@ export class BoardGateway
     @MessageBody() body: string | { boardId?: string },
   ) {
     const boardId = this.boardIdOf(body);
-    if (!boardId) return;
+    const user = client.data.user;
+    if (!boardId || !user) return;
+
     await client.leave(this.room(boardId));
-    this.untrack(boardId, client.data.user?.userId);
+    const left = this.untrack(boardId, user.userId, client.id);
+    this.unsubscribe(client.id, boardId);
+
+    // Only announce a departure when the user's last socket left the board.
+    if (left) {
+      client
+        .to(this.room(boardId))
+        .emit('presence:leave', { userId: user.userId });
+    }
   }
 
   @SubscribeMessage('presence:cursor')
@@ -125,11 +144,17 @@ export class BoardGateway
 
   handleDisconnect(client: AuthedSocket) {
     const userId = client.data.user?.userId;
-    for (const room of client.rooms) {
-      if (!room.startsWith('board:')) continue;
-      const boardId = room.slice('board:'.length);
-      this.untrack(boardId, userId);
+    const boards = this.subscriptions.get(client.id);
+
+    if (boards) {
+      for (const boardId of boards) {
+        if (this.untrack(boardId, userId, client.id)) {
+          this.server?.to(this.room(boardId)).emit('presence:leave', { userId });
+        }
+      }
+      this.subscriptions.delete(client.id);
     }
+
     this.logger.debug(`socket ${client.id} disconnected`);
   }
 
@@ -150,19 +175,51 @@ export class BoardGateway
     return `board:${boardId}`;
   }
 
-  private track(boardId: string, user: PresenceUser) {
+  /** Returns true when this is the user's first socket on the board. */
+  private track(boardId: string, user: PresenceUser, socketId: string) {
     const room = this.presence.get(boardId) ?? new Map<string, PresenceUser>();
+    const isNewUser = !room.has(user.userId);
     room.set(user.userId, user);
     this.presence.set(boardId, room);
+
+    const sockets =
+      this.sockets.get(boardId) ?? new Map<string, Set<string>>();
+    const entries = sockets.get(user.userId) ?? new Set<string>();
+    entries.add(socketId);
+    sockets.set(user.userId, entries);
+    this.sockets.set(boardId, sockets);
+
+    const subscribed = this.subscriptions.get(socketId) ?? new Set<string>();
+    subscribed.add(boardId);
+    this.subscriptions.set(socketId, subscribed);
+
+    return isNewUser;
   }
 
-  private untrack(boardId: string, userId?: string) {
-    if (!userId) return;
+  /** Returns true when the user's last socket left the board. */
+  private untrack(boardId: string, userId: string | undefined, socketId: string) {
+    if (!userId) return false;
+
+    const sockets = this.sockets.get(boardId);
+    const entries = sockets?.get(userId);
+    if (entries) {
+      entries.delete(socketId);
+      if (entries.size) return false;
+      sockets?.delete(userId);
+      if (!sockets?.size) this.sockets.delete(boardId);
+    }
+
     const room = this.presence.get(boardId);
-    if (!room) return;
-    room.delete(userId);
-    if (room.size) return;
-    this.presence.delete(boardId);
+    if (!room?.delete(userId)) return false;
+    if (!room.size) this.presence.delete(boardId);
+    return true;
+  }
+
+  private unsubscribe(socketId: string, boardId: string) {
+    const boards = this.subscriptions.get(socketId);
+    if (!boards) return;
+    boards.delete(boardId);
+    if (!boards.size) this.subscriptions.delete(socketId);
   }
 
   private participants(boardId: string) {

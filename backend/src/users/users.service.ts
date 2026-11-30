@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, Repository } from 'typeorm';
+import { initialsOf } from '../common/mappers.js';
 import { User } from './user.entity.js';
 
 @Injectable()
@@ -33,7 +34,11 @@ export class UsersService {
     return this.users.save(user);
   }
 
-  /** Used by the invite and assignee pickers. */
+  /**
+   * Used by the invite and assignee pickers. Names, avatars, and initials are
+   * enough to identify someone; email addresses are intentionally not exposed
+   * because any authenticated user can call this endpoint.
+   */
   async search(term: string, currentUserId: string) {
     const query = term.trim();
     if (query.length < 2) return [];
@@ -49,8 +54,8 @@ export class UsersService {
       .map((user) => ({
         id: user.id,
         name: user.name,
-        email: user.email,
         avatar: user.avatar ?? null,
+        initials: initialsOf(user.name),
       }));
   }
 
