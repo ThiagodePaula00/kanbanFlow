@@ -14,6 +14,7 @@ import {
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
 import { BoardMember } from '../boards/board-member.entity.js';
+import { allowCorsOrigin } from '../common/cors.js';
 import { initialsOf } from '../common/mappers.js';
 import { RealtimeService } from './realtime.service.js';
 
@@ -29,7 +30,7 @@ type PresenceUser = {
 type AuthedSocket = Socket & { data: { user?: PresenceUser } };
 
 @WebSocketGateway({
-  cors: { origin: true, credentials: true },
+  cors: { origin: allowCorsOrigin, credentials: true },
 })
 export class BoardGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect

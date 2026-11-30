@@ -6,6 +6,19 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 
+/** Resolves the signing secret, refusing to start with a predictable default. */
+export const resolveJwtSecret = (config: ConfigService) => {
+  const secret = config.get<string>('JWT_SECRET')?.trim();
+  if (!secret) {
+    // Never fall back to a known secret: a predictable signing key would let
+    // anyone mint valid tokens. The message omits the value itself.
+    throw new Error(
+      'JWT_SECRET is required. Configure it in the environment before starting the API.',
+    );
+  }
+  return secret;
+};
+
 @Global()
 @Module({
   imports: [
@@ -14,7 +27,7 @@ import { JwtAuthGuard } from './jwt-auth.guard.js';
       global: true,
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        secret: config.get<string>('JWT_SECRET') ?? 'kanbanflow-dev-secret',
+        secret: resolveJwtSecret(config),
         signOptions: { expiresIn: '7d' },
       }),
     }),
