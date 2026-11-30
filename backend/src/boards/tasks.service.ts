@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 import { TaskPriority } from '../common/enums.js';
@@ -137,7 +141,17 @@ export class TasksService {
     }
 
     if (dto.assigneeId !== undefined) {
-      task.assigneeId = dto.assigneeId;
+      if (dto.assigneeId === null) {
+        task.assigneeId = null;
+      } else {
+        const assigneeId = await this.resolveAssignee(boardId, dto.assigneeId);
+        if (!assigneeId) {
+          throw new BadRequestException(
+            'Assignee must be a member of this board',
+          );
+        }
+        task.assigneeId = assigneeId;
+      }
     } else if (dto.owner !== undefined) {
       task.assigneeId = await this.resolveAssignee(
         boardId,
