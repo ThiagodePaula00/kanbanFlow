@@ -43,7 +43,7 @@ export function TaskModal({
     description: "",
     priority: "Medium",
     due: "",
-    owner: members[0]?.name ?? "Alex Morgan",
+    owner: members[0]?.name ?? "",
     column: defaultColumn,
   });
   const [saving, setSaving] = useState(false);
@@ -57,7 +57,7 @@ export function TaskModal({
         description: task.description ?? "",
         priority: task.priority,
         due: task.due ?? "",
-        owner: task.owner,
+        owner: task.assigneeId === null ? "" : task.owner,
         column: task.column,
       });
     } else {
@@ -66,7 +66,7 @@ export function TaskModal({
         description: "",
         priority: "Medium",
         due: "",
-        owner: members[0]?.name ?? "Alex Morgan",
+        owner: members[0]?.name ?? "",
         column: defaultColumn || columns[0]?.name || "To do",
       });
     }
@@ -86,9 +86,10 @@ export function TaskModal({
       description: form.description.trim() || null,
       priority: form.priority as Task["priority"],
       due: form.due,
-      owner: form.owner,
-      initials: member?.initials ?? form.owner.slice(0, 2).toUpperCase(),
+      owner: form.owner || "Unassigned",
+      initials: member?.initials ?? "—",
       column: form.column,
+      assigneeId: member?.id ?? null,
     };
     try {
       if (isEdit && task) await onUpdate(task.id, payload);
@@ -141,6 +142,7 @@ export function TaskModal({
 
         <div className="grid grid-cols-2 gap-4">
           <Select label="Owner" value={form.owner} onChange={set("owner")}>
+            <option value="">Unassigned</option>
             {members.map((member) => (
               <option key={member.id} value={member.name}>
                 {member.name}

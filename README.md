@@ -1,71 +1,124 @@
-# KanbanFlow
+# kanbanFlow
 
-KanbanFlow is a full-stack application for organizing projects and tasks on Kanban boards. It provides a visual workspace for tracking work, collaborating, and using artificial intelligence features.
+kanbanFlow is a full-stack Kanban workspace: Next.js on the frontend, NestJS + PostgreSQL on the backend. Teams can organize boards, columns, and cards, follow an activity feed, collaborate in real time, and use AI to draft backlogs, break tasks down, and summarize progress.
 
-The frontend is already usable: boards, columns, and cards work with drag-and-drop, authentication screens and the landing page are animated, and the AI features run locally in the browser. The NestJS backend still holds only the base skeleton, so data and AI responses live in the client session for now.
+## What works today
 
-## Features
+### Boards and tasks
 
-### Working today (frontend)
+- Create boards (four default columns are created with them), rename and delete columns, and drag cards between columns.
+- Task cards with description, priority, assignee, due date, and position.
+- Optimistic UI: changes appear immediately and are persisted in the background.
+- Activity feed with board events (`task.created`, `task.moved`, `member.added`, `ai.generated`, …).
+- Command palette on `⌘K` / `Ctrl+K`.
 
-- **Kanban boards:** create and organize boards, add/rename/delete columns, and move cards between them with drag-and-drop.
-- **Task cards:** title, description, priority, assignee, due date, and labels, edited through a task modal.
-- **Accounts and authentication:** login and registration pages with animated side panels; the session is stored client-side.
-- **AI backlog generation:** describe a goal and get a suggested set of prioritized tasks.
-- **AI task breakdown:** split a broad task into smaller, actionable subtasks.
-- **AI progress summaries:** summarize completed work, work in progress, and blockers for a board.
-- **Activity log:** a drawer with recent board events such as created, moved, and deleted cards.
-- **Search and quick navigation:** a command palette on `⌘K` / `Ctrl+K`.
-- **Animated landing page:** hero, project showcase, sprint progress, features, AI spotlight, and final call to action.
-- **Dark green theme with a purple accent**, without gradients.
+### Accounts
 
-### Planned
+- Register and log in with e-mail and password (bcrypt hash, JWT valid for 7 days).
+- Session restored from `localStorage` on reload.
+- Board access is restricted to owners and members; only owners can delete a board.
 
-- **Backend persistence:** boards, columns, cards, and users saved in PostgreSQL through NestJS.
-- **Real authentication:** sign-up and login with secure password hashing and token-based auth.
-- **Server-side AI endpoints:** move backlog generation, task breakdown, and summaries from the client to the NestJS API.
-- **Members and permissions:** invite people to boards and assign roles such as owner, admin, or member.
-- **Real-time collaboration:** broadcast board changes over WebSockets and show active participants.
-- **My Tasks and calendar:** real views gathering a user's assigned tasks and deadlines.
-- **Board management in the sidebar:** create and switch between boards from the navigation.
+### Real time
+
+- Socket.IO gateway on the same port as the REST API.
+- Board rooms with authenticated handshake, deduplicated presence, join/leave events, and cursor relay.
+- All mutations are broadcast to the board room.
+
+### AI (Gemini with local fallback)
+
+- Generate a prioritized backlog from a one-line goal, preview it, then add it to a column.
+- Break a task into smaller subtasks.
+- Summarize a board (completed, in progress, risks, recommendations).
+- Set `GEMINI_API_KEY` to use `gemini-2.0-flash`; without a key the endpoints return deterministic local suggestions and report `source: "local"`.
+
+### Design
+
+- Dark theme with green as the dominant accent and a plum complement.
+- Animated landing page, auth screens, kanban demo, and micro-interactions.
 
 ## Technologies
 
-- **Frontend:** Next.js (App Router), React, TypeScript, and Tailwind CSS.
-- **UI and motion:** framer-motion, lucide-react, `@dnd-kit` for drag-and-drop, and react-hot-toast for notifications.
-- **Backend:** NestJS and TypeScript, with TypeORM and PostgreSQL configured for the persistence work.
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS.
+- **UI and motion:** framer-motion, lucide-react, `@dnd-kit`, react-hot-toast.
+- **Backend:** NestJS 12, TypeORM, PostgreSQL, JWT (`@nestjs/jwt`), bcryptjs, class-validator.
+- **Real time:** Socket.IO (`@nestjs/websockets`, `socket.io`).
+- **AI:** `@google/genai` (Gemini).
 - **Local environment:** Docker Compose.
 
 ## Repository structure
 
 ```text
-backend/       NestJS API (base skeleton)
+backend/       NestJS API
 frontend/      Next.js web application
 compose.yaml   Local development services (frontend, backend, PostgreSQL)
+explain.md     Implementation notes: schema, contracts, frontend adaptations
 ```
 
-Inside `frontend/src`:
+Backend modules:
 
 ```text
-app/           Routes: landing, login, register, dashboard, board/[boardId],
-               my-tasks, calendar, team, settings
-components/    Landing page, auth, workspace, board, AI modals, UI, effects
-context/       Auth and boards providers
-hooks/         Board state (useBoard) and workspace helpers
-lib/           API client, socket client, utilities
-utils/         Task and column types, seed data
+src/auth/       register, login, me, JWT guard
+src/users/      user entity and search for invites/assignees
+src/boards/     boards, members, columns, tasks, activities
+src/ai/         generate-tasks, breakdown, summary
+src/realtime/   Socket.IO gateway and broadcast service
+src/seed.ts     idempotent development seed
 ```
+
+Frontend highlights:
+
+```text
+src/app/            landing, login, register, dashboard, board/[boardId], my-tasks, calendar, team, settings
+src/components/     landing page, auth, workspace, board, AI modals, UI, effects
+src/context/        auth and boards providers
+src/hooks/          useBoard (optimistic state + sockets)
+src/lib/            API client, socket client, utilities
+```
+
+## API overview
+
+All routes are prefixed by the API base URL (no `/api` segment) and expect `Authorization: Bearer <token>` unless marked public.
+
+```text
+POST   /auth/register                     public
+POST   /auth/login                        public
+GET    /auth/me
+GET    /users/search?q=term
+
+GET    /boards
+POST   /boards
+GET    /boards/:boardId
+PATCH  /boards/:boardId
+DELETE /boards/:boardId                   owner only
+GET    /boards/:boardId/activity
+POST   /boards/:boardId/members           owner/admin
+DELETE /boards/:boardId/members/:userId   owner/admin
+
+POST   /boards/:boardId/columns
+PATCH  /boards/:boardId/columns/:columnId
+DELETE /boards/:boardId/columns/:columnId
+
+GET    /boards/:boardId/tasks             filters: priority, assigneeId, columnId, search
+POST   /boards/:boardId/tasks
+PATCH  /boards/:boardId/tasks/:taskId
+PATCH  /boards/:boardId/tasks/:taskId/move
+DELETE /boards/:boardId/tasks/:taskId
+
+POST   /boards/:boardId/ai/generate-tasks
+POST   /boards/:boardId/ai/breakdown
+POST   /boards/:boardId/ai/summary
+```
+
+Socket events: `board:join`, `board:leave`, `presence:cursor` (client → server); `presence:sync`, `presence:join`, `presence:leave`, `presence:cursor`, `board:updated`, `board:deleted`, `column:*`, `task:*`, `member:*`, `activity:created` (server → client).
 
 ## Run the development environment
 
 ### With Docker Compose
 
-Prerequisites: Docker and the Docker Compose plugin.
-
-From the project root:
+Prerequisites: Docker and the Docker Compose plugin, plus the real `backend/.env` and `frontend/.env` files. Compose reads them directly; the only values it overrides are the container network settings (`PORT`, `DB_HOST`, `DB_PORT`). For the PostgreSQL container credentials to match `backend/.env`, run:
 
 ```sh
-docker compose up --build
+docker compose --env-file backend/.env up --build
 ```
 
 Local addresses:
@@ -74,57 +127,123 @@ Local addresses:
 - Backend: <http://localhost:3000>
 - PostgreSQL: `localhost:5432`
 
-Compose mounts the frontend and backend directories into their containers for development and keeps dependencies and PostgreSQL data in named volumes. To stop the services, press `Ctrl+C`. To remove the containers:
+Populate demo data:
 
 ```sh
-docker compose down
+docker compose exec backend npm run db:seed
 ```
 
-To also delete the locally persisted database data:
+Stop the services with `Ctrl+C`, or:
 
 ```sh
-docker compose down -v
+docker compose down        # keep database data
+docker compose down -v     # also delete the database volume
 ```
-
-The PostgreSQL credentials defined in Compose are for local development only.
 
 ### Without Docker
 
-Requirements: Node.js and npm.
+Requirements: Node.js and npm, plus a PostgreSQL instance.
 
 ```sh
-cd frontend && npm install && npm run dev
-cd backend && npm install && npm run start:dev
+# database
+docker compose up -d postgres
+
+# backend (backend/.env must exist)
+cd backend
+npm install
+npm run start:dev
+npm run db:seed
+
+# frontend (new terminal, frontend/.env must exist)
+cd frontend
+npm install
+npm run dev
 ```
 
-The frontend runs on <http://localhost:3000> by default; when using Compose or running both locally, check the port used by each service.
+The frontend runs on <http://localhost:3000> by default, which collides with the backend; run one of them on another port or use Compose, where the frontend is exposed on 3001.
 
-### Frontend scripts
+> If `backend/dist` was created by a Docker container it is owned by `root`, and `nest build` fails locally with `EACCES`. Remove it with `sudo rm -rf backend/dist` (or run the build and seed inside the container).
 
-| Command             | Description                     |
-| ------------------- | ------------------------------- |
-| `npm run dev`       | Start the development server    |
-| `npm run build`     | Production build                |
-| `npm run start`     | Serve the production build      |
-| `npm run lint`      | Run ESLint                      |
-| `npm run typecheck` | Run `tsc --noEmit`              |
-| `npm run format`    | Format `src` with Prettier      |
+### Seed credentials
+
+```text
+alex@kanbanflow.app / password123
+jamie@kanbanflow.app / password123
+sam@kanbanflow.app / password123
+taylor@kanbanflow.app / password123
+```
+
+### Scripts
+
+Backend:
+
+| Command | Description |
+| --- | --- |
+| `npm run start:dev` | Watch mode |
+| `npm run build` | Compile to `dist` |
+| `npm run start:prod` | Run the compiled API |
+| `npm run db:seed` | Build and seed demo data (idempotent) |
+| `npm run lint` | oxlint |
+| `npm test` | Vitest |
+
+Frontend:
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
+| `npm run start` | Serve the build |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run format` | Prettier |
 
 ## Environment variables
 
-| Variable              | Where    | Default                  | Purpose               |
-| --------------------- | -------- | ------------------------ | --------------------- |
-| `NEXT_PUBLIC_API_URL` | Frontend | `http://localhost:3000`  | NestJS API base URL   |
-| `PORT`                | Backend  | `3000`                   | API port              |
-| `DB_HOST`             | Backend  | `postgres` (Compose)     | PostgreSQL host       |
-| `DB_PORT`             | Backend  | `5432`                   | PostgreSQL port       |
-| `DB_NAME`             | Backend  | `kanbanflow`             | Database name         |
-| `DB_USER`             | Backend  | `kanbanflow`             | Database user         |
-| `DB_PASSWORD`         | Backend  | `kanbanflow`             | Database password     |
+Backend:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `3000` | API port |
+| `DB_HOST` | `localhost` | PostgreSQL host |
+| `DB_PORT` | `5432` | PostgreSQL port |
+| `DB_NAME` | `kanbanflow` | Database name |
+| `DB_USER` | `kanbanflow` | Database user |
+| `DB_PASSWORD` | `kanbanflow` | Database password |
+| `DB_SYNCHRONIZE` | `true` unless `NODE_ENV=production` | Create/update schema from entities |
+| `JWT_SECRET` | dev secret | JWT signing secret — set this in production |
+| `GEMINI_API_KEY` | empty | Enables Gemini; empty uses the local fallback |
+| `GEMINI_MODEL` | `gemini-2.0-flash` | Gemini model |
+
+Frontend:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:3000` | NestJS API base URL |
+| `NEXT_PUBLIC_SOCKET_URL` | same as `NEXT_PUBLIC_API_URL` | Socket.IO URL |
+
+The backend reads `backend/.env` and the frontend reads `frontend/.env` (Next.js loads it automatically). In Docker, Compose injects those same files and only overrides `PORT`, `DB_HOST` and `DB_PORT` for container networking; `DB_NAME`, `DB_USER` and `DB_PASSWORD` are also needed by the PostgreSQL container, which is why Compose is run with `--env-file backend/.env`. The defaults listed above are the fallbacks hard-coded in the services. The `.env.example` files are kept only as variable references — nothing loads them.
+
+## Data model
+
+```text
+users            id, name, email, password (bcrypt), avatar, created_at
+boards           id, title, description, color, owner_id, created_at, updated_at
+board_members    board_id, user_id, role (owner|admin|member), joined_at
+columns          id, board_id, title, position, color, created_at
+tasks            id, board_id, column_id, title, description, priority,
+                 due_date, assignee_id, created_by, position, created_at, updated_at
+activities       id, board_id, user_id, action, message, metadata (jsonb), created_at
+```
+
+Positions are spaced by `1000` so items can be reordered without reindexing a whole column. Relations cascade deletes from boards to columns/tasks and null out assignees when a user is removed.
 
 ## Current limitations
 
-- Board changes are applied locally first and then sent to the API; if the request fails, the change stays in the current session only.
-- The AI features are generated on the client with local logic and do not call a model yet.
-- Dashboard, My Tasks, Calendar, Team, and Settings currently reuse the workspace shell rather than their own content.
-- The backend does not persist data yet; its database connection will be implemented alongside the persistence features.
+- Schema is managed with `synchronize` in development; migrations are still to be added for production.
+- The kanban UI sends only the target column on drag, so moved cards go to the end of the column; column positions are supported by the API but columns are not draggable yet.
+- Presence is broadcast by the gateway but not drawn in the UI yet.
+- Inviting members is available in the API; there is no invite modal in the UI.
+- Dashboard, My Tasks, Calendar, Team, and Settings still reuse the workspace shell instead of their own content.
+- Without `GEMINI_API_KEY`, AI endpoints use local heuristics and the UI shows a “local” badge.
+
+See [explain.md](./explain.md) for the detailed implementation notes and code excerpts.

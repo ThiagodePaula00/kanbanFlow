@@ -20,13 +20,22 @@ import { KanbanBoard } from "@/src/components/board/KanbanBoard";
 import { TaskModal } from "@/src/components/board/TaskModal";
 import { MobileHeader } from "./MobileHeader";
 import { PromptDialog } from "@/src/components/ui/PromptDialog";
+import { useBoards } from "@/src/context/BoardsContext";
 import { useBoard } from "@/src/hooks/useBoard";
+import { aiApi } from "@/src/lib/api";
 import type { Task } from "@/src/utils/task-types";
 
-type WorkspaceProps = { section?: string };
+type WorkspaceProps = { section?: string; boardId?: string };
 
-export default function Workspace({ section = "Overview" }: WorkspaceProps) {
+export default function Workspace({
+  section = "Overview",
+  boardId,
+}: WorkspaceProps) {
+  const { boards } = useBoards();
+  const activeBoardId = boardId ?? boards[0]?.id;
+
   const {
+    board,
     tasks,
     columns,
     members,
@@ -38,7 +47,7 @@ export default function Workspace({ section = "Overview" }: WorkspaceProps) {
     addColumn,
     renameColumn,
     deleteColumn,
-  } = useBoard("product-launch");
+  } = useBoard(activeBoardId);
 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All tasks");
@@ -88,18 +97,44 @@ export default function Workspace({ section = "Overview" }: WorkspaceProps) {
     setTaskModal({ open: true, task: null, column });
 
   async function handleBreakdown(task: Task) {
-    const subtasks = [
-      { title: `Define scope for “${task.title}”`, priority: "High" as const },
-      { title: `Draft an approach for “${task.title}”`, priority: "Medium" as const },
-      { title: `Review and ship “${task.title}”`, priority: "Medium" as const },
+    let subtasks: Array<Pick<Task, "title" | "description" | "priority">> = [
+      {
+        title: `Define scope for “${task.title}”`,
+        description: "Generated from the parent task.",
+        priority: "High",
+      },
+      {
+        title: `Draft an approach for “${task.title}”`,
+        description: "Generated from the parent task.",
+        priority: "Medium",
+      },
+      {
+        title: `Review and ship “${task.title}”`,
+        description: "Generated from the parent task.",
+        priority: "Medium",
+      },
     ];
+
+    try {
+      if (!activeBoardId) throw new Error("offline");
+      const result = await aiApi.breakdown(activeBoardId, {
+        taskId: String(task.id),
+      });
+      subtasks = result.tasks.map((item) => ({
+        title: item.title,
+        description: item.description,
+        priority: item.priority,
+      }));
+    } catch {
+      /* Keep the local breakdown if the AI endpoint is unavailable. */
+    }
+
     await Promise.all(
       subtasks.map((subtask) =>
         createTask({
           ...subtask,
-          description: "Generated from the parent task.",
           column: task.column,
-          owner: task.owner,
+          owner: task.owner === "Unassigned" ? undefined : task.owner,
           initials: task.initials,
           tag: task.tag,
         }),
@@ -108,7 +143,9 @@ export default function Workspace({ section = "Overview" }: WorkspaceProps) {
     toast.success(`Added ${subtasks.length} subtasks`);
   }
 
-  const boardTitle = section === "Overview" ? "Product launch" : section;
+  const boardTitle =
+    board?.title ??
+    (section === "Overview" ? boards[0]?.title ?? "Product launch" : section);
 
   return (
     <div className="flex min-h-screen bg-void text-frost">
@@ -204,6 +241,7 @@ export default function Workspace({ section = "Overview" }: WorkspaceProps) {
         onClose={() => setAiGen({ open: false, column: aiGen.column })}
         columns={columns}
         defaultColumn={aiGen.column}
+        boardId={activeBoardId}
         onCreate={async (suggestions) => {
           for (const suggestion of suggestions) {
             await createTask(suggestion);
@@ -214,6 +252,7 @@ export default function Workspace({ section = "Overview" }: WorkspaceProps) {
         open={summaryOpen}
         onClose={() => setSummaryOpen(false)}
         tasks={tasks}
+        boardId={activeBoardId}
       />
       <ActivityFeed
         open={activityOpen}

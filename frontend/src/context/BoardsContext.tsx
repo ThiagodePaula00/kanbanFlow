@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { boardApi, type Board } from "@/src/lib/api";
+import { useAuth } from "./AuthContext";
 
 type BoardsContextValue = {
   boards: Board[];
@@ -21,6 +22,7 @@ type BoardsContextValue = {
 const BoardsContext = createContext<BoardsContextValue | null>(null);
 
 export function BoardsProvider({ children }: { children: React.ReactNode }) {
+  const { user, loading: authLoading } = useAuth();
   const [boards, setBoards] = useState<Board[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,8 +42,9 @@ export function BoardsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (authLoading || !user) return;
     void refresh();
-  }, [refresh]);
+  }, [authLoading, user, refresh]);
 
   const create = useCallback(
     async (data: { title: string; description?: string }) => {
@@ -59,7 +62,14 @@ export function BoardsProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <BoardsContext.Provider
-      value={{ boards, loading, error, refresh, create, remove }}
+      value={{
+        boards: user ? boards : [],
+        loading: authLoading || loading,
+        error: user ? error : null,
+        refresh,
+        create,
+        remove,
+      }}
     >
       {children}
     </BoardsContext.Provider>

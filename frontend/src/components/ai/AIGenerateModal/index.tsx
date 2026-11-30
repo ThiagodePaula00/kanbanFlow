@@ -6,9 +6,10 @@ import { Modal } from "@/src/components/ui/Modal";
 import { Button } from "@/src/components/ui/Button";
 import { Input, Select } from "@/src/components/ui/Input";
 import { PriorityBadge } from "@/src/components/ui/Badge";
+import { aiApi, type AiSuggestion } from "@/src/lib/api";
 import type { BoardColumn, Task } from "@/src/utils/task-types";
 
-const GENERATED: Array<Pick<Task, "title" | "description" | "priority">> = [
+const GENERATED: AiSuggestion[] = [
   {
     title: "Design cart & checkout UI",
     description: "Wireframe and build the multi-step checkout.",
@@ -56,6 +57,7 @@ type AIGenerateModalProps = {
   onClose: () => void;
   columns: BoardColumn[];
   defaultColumn: string;
+  boardId?: string;
   onCreate: (tasks: Array<Partial<Task>>) => Promise<void> | void;
 };
 
@@ -64,30 +66,44 @@ export function AIGenerateModal({
   onClose,
   columns,
   defaultColumn,
+  boardId,
   onCreate,
 }: AIGenerateModalProps) {
   const [goal, setGoal] = useState("");
   const [count, setCount] = useState(6);
   const [column, setColumn] = useState(defaultColumn);
   const [loading, setLoading] = useState(false);
-  const [suggestions, setSuggestions] = useState<typeof GENERATED | null>(null);
+  const [usedFallback, setUsedFallback] = useState(false);
+  const [suggestions, setSuggestions] = useState<AiSuggestion[] | null>(null);
 
   useEffect(() => {
     if (open) {
       setGoal("");
       setSuggestions(null);
+      setUsedFallback(false);
       setColumn(defaultColumn || columns[0]?.name || "To do");
     }
   }, [open, defaultColumn, columns]);
 
-  const generate = (event?: FormEvent) => {
+  const generate = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!goal.trim()) return;
     setLoading(true);
-    window.setTimeout(() => {
+
+    try {
+      if (!boardId) throw new Error("offline");
+      const result = await aiApi.generateTasks(boardId, {
+        goal: goal.trim(),
+        count,
+      });
+      setSuggestions(result.tasks);
+      setUsedFallback(result.source === "local");
+    } catch {
       setSuggestions(GENERATED.slice(0, count));
+      setUsedFallback(true);
+    } finally {
       setLoading(false);
-    }, 650);
+    }
   };
 
   const addAll = async () => {
@@ -159,6 +175,11 @@ export function AIGenerateModal({
         <div className="mt-5 space-y-2">
           <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500 tabular">
             {suggestions.length} suggested tasks
+            {usedFallback && (
+              <span className="ml-2 normal-case tracking-normal text-zinc-600">
+                (local suggestions)
+              </span>
+            )}
           </p>
           <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
             {suggestions.map((task) => (

@@ -1,0 +1,143 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { toColumnView } from '../common/mappers.js';
+import { RealtimeService } from '../realtime/realtime.service.js';
+import type { User } from '../users/user.entity.js';
+import { ActivitiesService } from './activities.service.js';
+import { BoardColumn } from './column.entity.js';
+import type { CreateColumnDto, UpdateColumnDto } from './boards.dto.js';
+
+@Injectable()
+export class ColumnsService {
+  constructor(
+    @InjectRepository(BoardColumn)
+    private readonly columns: Repository<BoardColumn>,
+    private readonly activities: ActivitiesService,
+    private readonly realtime: RealtimeService,
+  ) {}
+
+  async resolve(
+    boardId: string,
+    input: { columnId?: string; column?: string },
+  ) {
+    if (input.columnId) {
+      const column = await this.columns.findOne({
+        where: { id: input.columnId, boardId },
+      });
+      if (column) return column;
+    }
+
+    const reference = input.column?.trim();
+    if (!reference) return null;
+
+    return this.columns
+      .createQueryBuilder('col')
+      .where('col.board_id = :boardId', { boardId })
+      .andWhere(
+        '(LOWER(col.title) = LOWER(:reference) OR col.id::text = :reference)',
+        { reference },
+      )
+      .getOne();
+  }
+
+  async require(
+    boardId: string,
+    input: { columnId?: string; column?: string },
+  ) {
+    const column = await this.resolve(boardId, input);
+    if (!column) throw new NotFoundException('Column not found');
+    return column;
+  }
+
+  async first(boardId: string) {
+    const column = await this.columns.findOne({
+      where: { boardId },
+      order: { position: 'ASC' },
+    });
+    if (!column) throw new NotFoundException('This board has no columns');
+    return column;
+  }
+
+  async nextPosition(boardId: string) {
+    const raw = await this.columns
+      .createQueryBuilder('col')
+      .select('MAX(col.position)', 'max')
+      .where('col.board_id = :boardId', { boardId })
+      .getRawOne<{ max: string | null }>();
+
+    return (Number(raw?.max) || 0) + 1000;
+  }
+
+  async create(boardId: string, dto: CreateColumnDto, actor: User) {
+    const column = await this.columns.save(
+      this.columns.create({
+        boardId,
+        title: dto.title.trim(),
+        position: await this.nextPosition(boardId),
+        color: dto.color ?? null,
+      }),
+    );
+
+    await this.activities.log({
+      boardId,
+      userId: actor.id,
+      action: 'column.created',
+      message: `${actor.name} added the column “${column.title}”`,
+    });
+
+    const view = toColumnView(column);
+    this.realtime.emit(boardId, 'column:created', view);
+    return view;
+  }
+
+  async update(
+    boardId: string,
+    columnId: string,
+    dto: UpdateColumnDto,
+    actor: User,
+  ) {
+    const column = await this.columns.findOne({
+      where: { id: columnId, boardId },
+    });
+    if (!column) throw new NotFoundException('Column not found');
+
+    const previousTitle = column.title;
+    if (dto.title !== undefined) column.title = dto.title.trim();
+    if (dto.position !== undefined) column.position = dto.position;
+    if (dto.color !== undefined) column.color = dto.color || null;
+
+    const saved = await this.columns.save(column);
+
+    if (dto.title && dto.title.trim() !== previousTitle) {
+      await this.activities.log({
+        boardId,
+        userId: actor.id,
+        action: 'column.updated',
+        message: `${actor.name} renamed “${previousTitle}” to “${saved.title}”`,
+      });
+    }
+
+    const view = toColumnView(saved);
+    this.realtime.emit(boardId, 'column:updated', view);
+    return view;
+  }
+
+  async remove(boardId: string, columnId: string, actor: User) {
+    const column = await this.columns.findOne({
+      where: { id: columnId, boardId },
+    });
+    if (!column) throw new NotFoundException('Column not found');
+
+    await this.columns.remove(column);
+    await this.activities.log({
+      boardId,
+      userId: actor.id,
+      action: 'column.deleted',
+      message: `${actor.name} deleted the column “${column.title}”`,
+    });
+
+    this.realtime.emit(boardId, 'column:deleted', { id: columnId });
+    return { id: columnId };
+  }
+}

@@ -8,7 +8,7 @@ import type { Task } from "@/src/utils/task-types";
 
 type TaskCardProps = { task: Task; onMove: (id: number | string) => void };
 
-const tagColors: Record<Task["tag"], string> = {
+const tagColors: Record<NonNullable<Task["tag"]>, string> = {
   Product: "bg-brand/20 text-matcha",
   Marketing: "bg-orange-950 text-orange-200",
   Engineering: "bg-brand/20 text-matcha",
@@ -27,9 +27,9 @@ export function TaskCard({ task, onMove }: TaskCardProps) {
     <article className="rounded-xl border border-white/10 bg-asphalt/80 p-3 shadow-lg shadow-black/10">
       <div className="flex items-center justify-between">
         <span
-          className={`rounded-md px-2 py-1 text-[10px] font-medium ${tagColors[task.tag]}`}
+          className={`rounded-md px-2 py-1 text-[10px] font-medium ${tagColors[task.tag ?? "Product"]}`}
         >
-          {task.tag}
+          {task.tag ?? "Task"}
         </span>
         <button
           aria-label="Move task to next column"

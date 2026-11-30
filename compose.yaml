@@ -1,10 +1,13 @@
 services:
   postgres:
     image: postgres:18
+    # Must match DB_NAME/DB_USER/DB_PASSWORD in backend/.env. These values come
+    # from the Compose interpolation source (root .env, or the file passed with
+    # `docker compose --env-file`), falling back to the local defaults.
     environment:
-      POSTGRES_DB: kanbanflow
-      POSTGRES_USER: kanbanflow
-      POSTGRES_PASSWORD: kanbanflow
+      POSTGRES_DB: ${DB_NAME:-kanbanflow}
+      POSTGRES_USER: ${DB_USER:-kanbanflow}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-kanbanflow}
     ports:
       - "5432:5432"
     volumes:
@@ -16,16 +19,22 @@ services:
       dockerfile: Dockerfile
     ports:
       - "3000:3000"
+    env_file:
+      - path: ./backend/.env
+        # Pass values verbatim: Compose would otherwise expand `$...` sequences
+        # inside secrets such as JWT_SECRET and hand the API a mangled value.
+        format: raw
     environment:
       PORT: 3000
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_NAME: kanbanflow
-      DB_USER: kanbanflow
-      DB_PASSWORD: kanbanflow
     volumes:
       - ./backend:/app
       - backend_node_modules:/app/node_modules
+    # The named node_modules volume can predate changes to package.json, which
+    # leaves the compiler missing modules and the API never listens. Syncing the
+    # dependencies on start keeps that volume in step with the lockfile.
+    command: sh -c "npm install && npm run start:dev"
     depends_on:
       - postgres
 
@@ -35,8 +44,8 @@ services:
       dockerfile: Dockerfile
     ports:
       - "3001:3000"
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:3000
+    env_file:
+      - ./frontend/.env
     volumes:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules

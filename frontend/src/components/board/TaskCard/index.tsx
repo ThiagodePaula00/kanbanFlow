@@ -44,9 +44,11 @@ export function TaskCard({ task, onClick, overlay = false }: TaskCardProps) {
       <div className="flex items-start justify-between gap-2">
         <PriorityTag priority={task.priority} />
         <span className="flex items-center gap-1.5">
-          <span className="rounded-md bg-white/5 px-1.5 py-0.5 text-[9px] font-medium text-zinc-400">
-            {task.tag}
-          </span>
+          {task.tag && (
+            <span className="rounded-md bg-white/5 px-1.5 py-0.5 text-[9px] font-medium text-zinc-400">
+              {task.tag}
+            </span>
+          )}
           <GripVertical className="size-3.5 text-zinc-600 opacity-0 transition group-hover:opacity-100" />
         </span>
       </div>

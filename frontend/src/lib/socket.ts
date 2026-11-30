@@ -5,9 +5,14 @@ import { getToken } from "./api";
 
 let socket: Socket | null = null;
 
+const SOCKET_URL =
+  process.env.NEXT_PUBLIC_SOCKET_URL ??
+  process.env.NEXT_PUBLIC_API_URL ??
+  "http://localhost:3000";
+
 export function connectSocket() {
   if (!socket) {
-    socket = io(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000", {
+    socket = io(SOCKET_URL, {
       autoConnect: false,
       auth: (callback) => callback({ token: getToken() }),
     });

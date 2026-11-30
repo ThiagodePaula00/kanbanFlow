@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -8,12 +9,14 @@ import {
   FileText,
 } from "lucide-react";
 import { Modal } from "@/src/components/ui/Modal";
+import { aiApi, type AiSummaryResponse } from "@/src/lib/api";
 import type { Task } from "@/src/utils/task-types";
 
 type AISummaryModalProps = {
   open: boolean;
   onClose: () => void;
   tasks: Task[];
+  boardId?: string;
 };
 
 function Section({
@@ -51,27 +54,71 @@ function Section({
   );
 }
 
-export function AISummaryModal({ open, onClose, tasks }: AISummaryModalProps) {
+function localSummary(tasks: Task[]): AiSummaryResponse {
   const completed = tasks
     .filter((task) => task.column === "Done")
     .map((task) => task.title);
   const inProgress = tasks
-    .filter((task) => task.column === "In progress")
+    .filter((task) => /progress|doing|review/i.test(task.column))
     .map((task) => task.title);
-  const risks = tasks
+  const open = tasks.filter(
+    (task) => !/done|complete|shipped/i.test(task.column),
+  );
+  const risks = open
     .filter(
-      (task) =>
-        task.column !== "Done" &&
-        (task.priority === "Urgent" || task.priority === "High"),
+      (task) => task.priority === "Urgent" || task.priority === "High",
     )
     .map((task) => `“${task.title}” is ${task.priority.toLowerCase()} priority`);
-  const next = tasks
-    .filter((task) => task.column !== "Done")
+  const recommendations = open
     .slice(0, 3)
     .map((task) => `Move “${task.title}” forward`);
   const progress = tasks.length
     ? Math.round((completed.length / tasks.length) * 100)
     : 0;
+
+  return {
+    source: "local",
+    headline: tasks.length
+      ? `The board is ${progress}% complete with ${open.length} open task${
+          open.length === 1 ? "" : "s"
+        }.`
+      : "This board has no tasks yet.",
+    completed,
+    inProgress,
+    risks,
+    recommendations,
+    progress,
+  };
+}
+
+export function AISummaryModal({
+  open,
+  onClose,
+  tasks,
+  boardId,
+}: AISummaryModalProps) {
+  const [remote, setRemote] = useState<AiSummaryResponse | null>(null);
+  const fallback = useMemo(() => localSummary(tasks), [tasks]);
+
+  useEffect(() => {
+    if (!open || !boardId) return;
+    let active = true;
+
+    aiApi
+      .summary(boardId)
+      .then((result) => {
+        if (active) setRemote(result);
+      })
+      .catch(() => {
+        /* The locally computed summary is shown instead. */
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [open, boardId, tasks]);
+
+  const data = remote ?? fallback;
 
   return (
     <Modal
@@ -87,36 +134,35 @@ export function AISummaryModal({ open, onClose, tasks }: AISummaryModalProps) {
     >
       <div className="space-y-5">
         <p className="rounded-xl border border-emerald-700/20 bg-emerald-950/40 p-4 text-sm leading-6 text-zinc-200">
-          The board is <strong className="text-emerald-300">{progress}% complete</strong>.
-          {inProgress.length > 0
-            ? ` ${inProgress.length} task${inProgress.length === 1 ? " is" : "s are"} moving forward.`
-            : " Nothing is in progress right now."}
-          {risks.length > 0
-            ? ` ${risks.length} high-priority item${risks.length === 1 ? "" : "s"} need attention.`
-            : " No high-priority blockers."}
+          {data.headline}
+          {data.source === "local" && (
+            <span className="ml-2 text-[10px] uppercase tracking-widest text-zinc-500">
+              local
+            </span>
+          )}
         </p>
         <Section
           icon={CheckCircle2}
           title="Completed"
-          items={completed}
+          items={data.completed}
           color="#34d399"
         />
         <Section
           icon={Clock}
           title="In progress"
-          items={inProgress}
+          items={data.inProgress}
           color="#fbbf24"
         />
         <Section
           icon={AlertTriangle}
           title="Risks & blockers"
-          items={risks}
+          items={data.risks}
           color="#fb7185"
         />
         <Section
           icon={ArrowRight}
           title="Recommended next steps"
-          items={next}
+          items={data.recommendations}
           color="#b4a2dd"
         />
       </div>

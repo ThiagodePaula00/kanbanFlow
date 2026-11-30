@@ -3,8 +3,10 @@ import type { Task } from "@/src/lib/api";
 export type { Task };
 
 export type BoardColumn = {
+  id: string;
   name: string;
   color: string;
+  position?: number;
 };
 
 export type BoardMember = {
@@ -12,6 +14,7 @@ export type BoardMember = {
   name: string;
   email: string;
   initials: string;
+  role?: string;
 };
 
 export type ActivityEntry = {
@@ -21,9 +24,9 @@ export type ActivityEntry = {
 };
 
 export const boardColumns: BoardColumn[] = [
-  { name: "To do", color: "bg-zinc-400" },
-  { name: "In progress", color: "bg-amber-400" },
-  { name: "Done", color: "bg-emerald-400" },
+  { id: "todo", name: "To do", color: "bg-zinc-400", position: 1000 },
+  { id: "progress", name: "In progress", color: "bg-amber-400", position: 2000 },
+  { id: "done", name: "Done", color: "bg-emerald-400", position: 3000 },
 ];
 
 export const boardMembers: BoardMember[] = [
@@ -140,7 +143,7 @@ export const initialActivity: ActivityEntry[] = [
   },
   {
     id: "seed-3",
-    message: "Sam Kim completed “Agree on launch metrics”",
+    message: "Sam Cooper completed “Agree on launch metrics”",
     at: new Date(Date.now() - 1000 * 60 * 11).toISOString(),
   },
 ];
