@@ -18,6 +18,7 @@ import type { User } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import { ActivitiesService } from './activities.service.js';
 import { Activity } from './activity.entity.js';
+import { canManageMembers } from './board-access.guard.js';
 import { BoardMember } from './board-member.entity.js';
 import { Board } from './board.entity.js';
 import { BoardColumn } from './column.entity.js';
@@ -196,24 +197,61 @@ export class BoardsService {
   }
 
   async addMember(boardId: string, dto: AddMemberDto, actor: User) {
+    const board = await this.requireBoard(boardId);
+    const actorRole = await this.actorRole(board, actor.id);
+
+    // The route guard already restricts this endpoint, but the service keeps
+    // its own check so ownership rules cannot be bypassed by another caller.
+    if (!canManageMembers(actorRole)) {
+      throw new ForbiddenException('Only owners and admins can invite members');
+    }
+
+    if (dto.role === BoardRole.Owner && actorRole !== BoardRole.Owner) {
+      throw new ForbiddenException('Only the board owner can transfer ownership');
+    }
+
     const user = await this.users.findByEmail(dto.email);
     if (!user) throw new NotFoundException('No user with that email');
 
     const existing = await this.members.findOne({
       where: { boardId, userId: user.id },
     });
+
+    // Changing the current owner's role is the same as transferring ownership
+    // away from them; only the owner may do that, and only to a new owner.
+    if (existing?.role === BoardRole.Owner && dto.role !== BoardRole.Owner) {
+      throw new ForbiddenException('Ownership can only be transferred to another owner');
+    }
+
+    const role = dto.role ?? existing?.role ?? BoardRole.Member;
+    const roleChanged = !existing || existing.role !== role;
+    const ownershipTransferred =
+      role === BoardRole.Owner && board.ownerId !== user.id;
+
+    if (ownershipTransferred) {
+      const currentOwner = await this.members.findOne({
+        where: { boardId, userId: board.ownerId },
+      });
+      if (currentOwner) {
+        currentOwner.role = BoardRole.Admin;
+        await this.members.save(currentOwner);
+      }
+
+      board.ownerId = user.id;
+      await this.boards.save(board);
+    }
+
     if (existing) {
-      existing.role = dto.role ?? existing.role;
+      existing.role = role;
       await this.members.save(existing);
     } else {
       await this.members.save(
-        this.members.create({
-          boardId,
-          userId: user.id,
-          role: dto.role ?? BoardRole.Member,
-        }),
+        this.members.create({ boardId, userId: user.id, role }),
       );
     }
+
+    // Membership changes are board activity, so bump the board timestamp.
+    if (roleChanged || ownershipTransferred) await this.touch(boardId);
 
     await this.activitiesService.log({
       boardId,
@@ -230,7 +268,7 @@ export class BoardsService {
 
     const view = member
       ? toMemberView(member)
-      : { ...toUserView(user), role: dto.role ?? BoardRole.Member };
+      : { ...toUserView(user), role };
 
     this.realtime.emit(boardId, 'member:added', view);
     return view;
@@ -249,6 +287,7 @@ export class BoardsService {
     if (!membership) throw new NotFoundException('Member not found');
 
     await this.members.remove(membership);
+    await this.touch(boardId);
     await this.activitiesService.log({
       boardId,
       userId: actor.id,
@@ -264,5 +303,18 @@ export class BoardsService {
     const board = await this.boards.findOne({ where: { id: boardId } });
     if (!board) throw new NotFoundException('Board not found');
     return board;
+  }
+
+  /** Bumps `updated_at` after a mutation that did not save the board itself. */
+  private async touch(boardId: string) {
+    await this.boards.update({ id: boardId }, { updatedAt: new Date() });
+  }
+
+  private async actorRole(board: Board, userId: string) {
+    if (board.ownerId === userId) return BoardRole.Owner;
+    const membership = await this.members.findOne({
+      where: { boardId: board.id, userId },
+    });
+    return membership?.role;
   }
 }

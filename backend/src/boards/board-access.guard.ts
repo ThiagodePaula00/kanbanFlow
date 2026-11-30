@@ -42,5 +42,5 @@ export class BoardAccessGuard implements CanActivate {
   }
 }
 
-export const canManageMembers = (role: BoardRole) =>
+export const canManageMembers = (role?: BoardRole) =>
   role === BoardRole.Owner || role === BoardRole.Admin;
