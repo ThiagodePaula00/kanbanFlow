@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { GoogleGenAI } from '@google/genai';
 import { Repository } from 'typeorm';
 import { ActivitiesService } from '../boards/activities.service.js';
+import { touchBoard } from '../common/board-timestamp.js';
 import { Board } from '../boards/board.entity.js';
 import { BoardColumn } from '../boards/column.entity.js';
 import { ColumnsService } from '../boards/columns.service.js';
@@ -136,6 +137,7 @@ export class AiService {
       created.push(task);
     }
 
+    await touchBoard(this.boards, boardId);
     await this.activities.log({
       boardId,
       userId: actor.id,

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
+import { touchBoard } from '../common/board-timestamp.js';
 import { TaskPriority } from '../common/enums.js';
 import {
   normalizePriority,
@@ -15,6 +16,7 @@ import { RealtimeService } from '../realtime/realtime.service.js';
 import type { User } from '../users/user.entity.js';
 import { ActivitiesService } from './activities.service.js';
 import { BoardMember } from './board-member.entity.js';
+import { Board } from './board.entity.js';
 import { Task } from './task.entity.js';
 import { ColumnsService } from './columns.service.js';
 import type {
@@ -34,6 +36,8 @@ export class TasksService {
     private readonly columns: ColumnsService,
     private readonly activities: ActivitiesService,
     private readonly realtime: RealtimeService,
+    @InjectRepository(Board)
+    private readonly boards: Repository<Board>,
   ) {}
 
   async list(boardId: string, query: TaskQueryDto = {}) {
@@ -72,9 +76,12 @@ export class TasksService {
   }
 
   async create(boardId: string, dto: CreateTaskDto, actor: User) {
+    // A supplied column must exist; the first column is only a default when the
+    // client deliberately omits the column identifier.
     const column =
-      (await this.columns.resolve(boardId, dto)) ??
-      (await this.columns.first(boardId));
+      dto.columnId !== undefined || dto.column !== undefined
+        ? await this.columns.require(boardId, dto)
+        : await this.columns.first(boardId);
 
     const assigneeId = await this.resolveAssignee(
       boardId,
@@ -98,6 +105,7 @@ export class TasksService {
       }),
     );
 
+    await touchBoard(this.boards, boardId);
     await this.activities.log({
       boardId,
       userId: actor.id,
@@ -118,31 +126,54 @@ export class TasksService {
     actor: User,
   ) {
     const task = await this.require(boardId, taskId);
+    let changed = false;
 
-    if (dto.title !== undefined) task.title = dto.title.trim();
+    if (dto.title !== undefined) {
+      const title = dto.title.trim();
+      if (title !== task.title) {
+        task.title = title;
+        changed = true;
+      }
+    }
     if (dto.description !== undefined) {
-      task.description = dto.description?.trim() || null;
+      const description = dto.description?.trim() || null;
+      if (description !== task.description) {
+        task.description = description;
+        changed = true;
+      }
     }
     if (dto.priority !== undefined) {
-      task.priority = normalizePriority(dto.priority) ?? task.priority;
+      const priority = normalizePriority(dto.priority) ?? task.priority;
+      if (priority !== task.priority) {
+        task.priority = priority;
+        changed = true;
+      }
     }
 
     const movedColumn =
       dto.columnId !== undefined || dto.column !== undefined
-        ? await this.columns.resolve(boardId, dto)
+        ? await this.columns.require(boardId, dto)
         : null;
     if (movedColumn && movedColumn.id !== task.columnId) {
       task.columnId = movedColumn.id;
       task.position = await this.nextPosition(movedColumn.id);
+      changed = true;
     }
 
     if (dto.due !== undefined || dto.dueDate !== undefined) {
-      task.dueDate = parseDueDate(dto.due ?? dto.dueDate);
+      const dueDate = parseDueDate(dto.due ?? dto.dueDate);
+      if ((dueDate?.getTime() ?? null) !== (task.dueDate?.getTime() ?? null)) {
+        task.dueDate = dueDate;
+        changed = true;
+      }
     }
 
     if (dto.assigneeId !== undefined) {
       if (dto.assigneeId === null) {
-        task.assigneeId = null;
+        if (task.assigneeId !== null) {
+          task.assigneeId = null;
+          changed = true;
+        }
       } else {
         const assigneeId = await this.resolveAssignee(boardId, dto.assigneeId);
         if (!assigneeId) {
@@ -150,20 +181,33 @@ export class TasksService {
             'Assignee must be a member of this board',
           );
         }
-        task.assigneeId = assigneeId;
+        if (assigneeId !== task.assigneeId) {
+          task.assigneeId = assigneeId;
+          changed = true;
+        }
       }
     } else if (dto.owner !== undefined) {
-      task.assigneeId = await this.resolveAssignee(
+      const assigneeId = await this.resolveAssignee(
         boardId,
         undefined,
         dto.owner,
         null,
       );
+      if (assigneeId !== task.assigneeId) {
+        task.assigneeId = assigneeId;
+        changed = true;
+      }
     }
 
-    if (dto.position !== undefined) task.position = dto.position;
+    if (dto.position !== undefined && dto.position !== task.position) {
+      task.position = dto.position;
+      changed = true;
+    }
+
+    if (!changed) return this.view(task.id);
 
     await this.tasks.save(task);
+    await touchBoard(this.boards, boardId);
     await this.activities.log({
       boardId,
       userId: actor.id,
@@ -181,12 +225,17 @@ export class TasksService {
     const task = await this.require(boardId, taskId);
     const target = await this.columns.require(boardId, dto);
     const changedColumn = target.id !== task.columnId;
+    const position =
+      dto.position ?? dto.index ?? (await this.nextPosition(target.id));
+    const changed = changedColumn || position !== task.position;
+
+    if (!changed) return this.view(task.id);
 
     task.columnId = target.id;
-    task.position =
-      dto.position ?? dto.index ?? (await this.nextPosition(target.id));
+    task.position = position;
 
     await this.tasks.save(task);
+    await touchBoard(this.boards, boardId);
 
     if (changedColumn) {
       await this.activities.log({
@@ -206,6 +255,7 @@ export class TasksService {
   async remove(boardId: string, taskId: string, actor: User) {
     const task = await this.require(boardId, taskId);
     await this.tasks.remove(task);
+    await touchBoard(this.boards, boardId);
 
     await this.activities.log({
       boardId,

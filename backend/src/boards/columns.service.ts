@@ -1,10 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { touchBoard } from '../common/board-timestamp.js';
 import { toColumnView } from '../common/mappers.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import type { User } from '../users/user.entity.js';
 import { ActivitiesService } from './activities.service.js';
+import { Board } from './board.entity.js';
 import { BoardColumn } from './column.entity.js';
 import type { CreateColumnDto, UpdateColumnDto } from './boards.dto.js';
 
@@ -15,6 +17,8 @@ export class ColumnsService {
     private readonly columns: Repository<BoardColumn>,
     private readonly activities: ActivitiesService,
     private readonly realtime: RealtimeService,
+    @InjectRepository(Board)
+    private readonly boards: Repository<Board>,
   ) {}
 
   async resolve(
@@ -79,6 +83,7 @@ export class ColumnsService {
       }),
     );
 
+    await touchBoard(this.boards, boardId);
     await this.activities.log({
       boardId,
       userId: actor.id,
@@ -103,11 +108,31 @@ export class ColumnsService {
     if (!column) throw new NotFoundException('Column not found');
 
     const previousTitle = column.title;
-    if (dto.title !== undefined) column.title = dto.title.trim();
-    if (dto.position !== undefined) column.position = dto.position;
-    if (dto.color !== undefined) column.color = dto.color || null;
+    let changed = false;
+
+    if (dto.title !== undefined) {
+      const title = dto.title.trim();
+      if (title !== column.title) {
+        column.title = title;
+        changed = true;
+      }
+    }
+    if (dto.position !== undefined && dto.position !== column.position) {
+      column.position = dto.position;
+      changed = true;
+    }
+    if (dto.color !== undefined) {
+      const color = dto.color || null;
+      if (color !== column.color) {
+        column.color = color;
+        changed = true;
+      }
+    }
+
+    if (!changed) return toColumnView(column);
 
     const saved = await this.columns.save(column);
+    await touchBoard(this.boards, boardId);
 
     if (dto.title && dto.title.trim() !== previousTitle) {
       await this.activities.log({
@@ -130,6 +155,7 @@ export class ColumnsService {
     if (!column) throw new NotFoundException('Column not found');
 
     await this.columns.remove(column);
+    await touchBoard(this.boards, boardId);
     await this.activities.log({
       boardId,
       userId: actor.id,

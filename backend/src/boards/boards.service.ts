@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import { touchBoard } from '../common/board-timestamp.js';
 import { BoardRole } from '../common/enums.js';
 import {
   toBoardView,
@@ -307,7 +308,7 @@ export class BoardsService {
 
   /** Bumps `updated_at` after a mutation that did not save the board itself. */
   private async touch(boardId: string) {
-    await this.boards.update({ id: boardId }, { updatedAt: new Date() });
+    await touchBoard(this.boards, boardId);
   }
 
   private async actorRole(board: Board, userId: string) {

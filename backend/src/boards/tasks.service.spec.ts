@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { TaskPriority } from '../common/enums.js';
 import { TasksService } from './tasks.service.js';
 import type { Task } from './task.entity.js';
@@ -23,11 +23,17 @@ const buildService = (memberships: { userId: string }[] = []) => {
   let current = task();
   const tasks = {
     findOne: vi.fn(async () => current),
+    create: vi.fn((value: Partial<Task>) => value as Task),
     save: vi.fn(async (value: Task) => {
       current = value;
       return value;
     }),
-    remove: vi.fn(),
+    remove: vi.fn(async () => undefined),
+    createQueryBuilder: vi.fn(() => ({
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      getRawOne: vi.fn(async () => ({ max: null })),
+    })),
   };
   const members = {
     findOne: vi.fn(
@@ -37,9 +43,15 @@ const buildService = (memberships: { userId: string }[] = []) => {
           : null,
     ),
   };
-  const columns = { resolve: vi.fn(), require: vi.fn(), first: vi.fn() };
+  const column = { id: 'column-1', title: 'To Do' };
+  const columns = {
+    resolve: vi.fn(async () => column),
+    require: vi.fn(async () => column),
+    first: vi.fn(async () => column),
+  };
   const activities = { log: vi.fn(async () => ({})) };
   const realtime = { emit: vi.fn() };
+  const boards = { update: vi.fn(async () => ({ affected: 1 })) };
 
   const service = new TasksService(
     tasks as never,
@@ -47,9 +59,10 @@ const buildService = (memberships: { userId: string }[] = []) => {
     columns as never,
     activities as never,
     realtime as never,
+    boards as never,
   );
 
-  return { service, tasks, members };
+  return { service, tasks, members, columns, activities, boards };
 };
 
 const actor = { id: 'user-1', name: 'Actor' } as never;
@@ -113,5 +126,75 @@ describe('TasksService.update assignee validation', () => {
 
     expect(view.assigneeId).toBe('member-1');
     expect(context.members.findOne).not.toHaveBeenCalled();
+  });
+});
+
+describe('TasksService columns and board timestamps', () => {
+  it('rejects a task created with an unknown column', async () => {
+    const context = buildService([]);
+    context.columns.require.mockRejectedValueOnce(
+      new NotFoundException('Column not found'),
+    );
+
+    await expect(
+      context.service.create(
+        'board-1',
+        { title: 'Task', columnId: 'missing' },
+        actor,
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(context.columns.first).not.toHaveBeenCalled();
+    expect(context.tasks.save).not.toHaveBeenCalled();
+  });
+
+  it('uses the first column only when no column is supplied', async () => {
+    const context = buildService([]);
+
+    await context.service.create('board-1', { title: 'Task' }, actor);
+
+    expect(context.columns.first).toHaveBeenCalledWith('board-1');
+    expect(context.columns.require).not.toHaveBeenCalled();
+    expect(context.boards.update).toHaveBeenCalled();
+  });
+
+  it('bumps the board when a task is updated', async () => {
+    const context = buildService([]);
+
+    await context.service.update(
+      'board-1',
+      'task-1',
+      { title: 'Renamed' },
+      actor,
+    );
+
+    expect(context.boards.update).toHaveBeenCalledWith(
+      { id: 'board-1' },
+      { updatedAt: expect.any(Date) },
+    );
+  });
+
+  it('does not save or bump the board when nothing changed', async () => {
+    const context = buildService([]);
+
+    await context.service.update(
+      'board-1',
+      'task-1',
+      { title: 'Ship it' },
+      actor,
+    );
+
+    expect(context.tasks.save).not.toHaveBeenCalled();
+    expect(context.boards.update).not.toHaveBeenCalled();
+    expect(context.activities.log).not.toHaveBeenCalled();
+  });
+
+  it('bumps the board when a task is deleted', async () => {
+    const context = buildService([]);
+
+    await context.service.remove('board-1', 'task-1', actor);
+
+    expect(context.tasks.remove).toHaveBeenCalled();
+    expect(context.boards.update).toHaveBeenCalled();
   });
 });
