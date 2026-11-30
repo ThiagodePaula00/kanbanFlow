@@ -125,6 +125,8 @@ export class AiService {
         this.tasks.create({
           boardId,
           columnId: column.id,
+          // Attach the already-loaded column so views need no extra query.
+          column,
           title: suggestion.title,
           description: suggestion.description || null,
           priority:
@@ -146,18 +148,13 @@ export class AiService {
       metadata: { goal: dto.goal, columnId: column.id },
     });
 
-    const views = [];
-    for (const task of created) {
-      const full = await this.tasks.findOne({
-        where: { id: task.id },
-        relations: { column: true, assignee: true },
-      });
-      if (full) {
-        const view = toTaskView(full);
-        this.realtime.emit(boardId, 'task:created', view);
-        views.push(view);
-      }
-    }
+    // New tasks are unassigned, and the column was loaded above, so the saved
+    // entities already contain every relation a task view needs.
+    const views = created.map((task) => {
+      const view = toTaskView(task);
+      this.realtime.emit(boardId, 'task:created', view);
+      return view;
+    });
 
     return {
       source: this.client ? 'gemini' : 'local',
