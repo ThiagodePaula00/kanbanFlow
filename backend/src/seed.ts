@@ -2,8 +2,13 @@
  * Idempotent development seed.
  *
  * Run with `npm run db:seed` (builds first) or `node dist/seed.js`.
- * Existing users, boards, columns, and tasks are left untouched, so running it
- * twice does not duplicate data.
+ *
+ * Every record is matched by its natural key before insertion: users by email,
+ * boards by title and owner, columns by title, and tasks by title within a
+ * board. Existing records are left untouched, so re-running the seed neither
+ * duplicates data nor rewrites edits, and a partially seeded board is repaired
+ * without recreating what already exists. The `board.seeded` activity is logged
+ * once per board.
  */
 import { NestFactory } from '@nestjs/core';
 import { hash } from 'bcryptjs';
@@ -244,12 +249,15 @@ async function main() {
       columnMap.set(title, column);
     }
 
-    const existingTasks = await tasks.count({ where: { boardId: board.id } });
-    if (existingTasks > 0) continue;
-
     for (const [index, item] of seed.tasks.entries()) {
       const column = columnMap.get(item.column);
       if (!column) continue;
+
+      const exists = await tasks.findOne({
+        where: { boardId: board.id, title: item.title },
+      });
+      if (exists) continue;
+
       await tasks.save(
         tasks.create({
           boardId: board.id,
@@ -265,15 +273,20 @@ async function main() {
       );
     }
 
-    await activities.save(
-      activities.create({
-        boardId: board.id,
-        userId: alex.id,
-        action: 'board.seeded',
-        message: `${alex.name} created the board`,
-        metadata: { seeded: true },
-      }),
-    );
+    const seededActivity = await activities.findOne({
+      where: { boardId: board.id, action: 'board.seeded' },
+    });
+    if (!seededActivity) {
+      await activities.save(
+        activities.create({
+          boardId: board.id,
+          userId: alex.id,
+          action: 'board.seeded',
+          message: `${alex.name} created the board`,
+          metadata: { seeded: true },
+        }),
+      );
+    }
   }
 
   console.log(`seed finished — sign in with ${people[0].email} / ${PASSWORD}`);

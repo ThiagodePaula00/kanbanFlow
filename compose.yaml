@@ -31,10 +31,14 @@ services:
     volumes:
       - ./backend:/app
       - backend_node_modules:/app/node_modules
-    # The named node_modules volume can predate changes to package.json, which
-    # leaves the compiler missing modules and the API never listens. Syncing the
-    # dependencies on start keeps that volume in step with the lockfile.
-    command: sh -c "npm install && npm run start:dev"
+    # Reinstall only when the lockfile changed since the last start. `npm ci`
+    # keeps installs reproducible, while the stamp skips the multi-second
+    # install on every container restart.
+    command: >-
+      sh -c "if [ ! -f node_modules/.lockstamp ] ||
+      ! cmp -s package-lock.json node_modules/.lockstamp; then
+      npm ci --no-audit --no-fund && cp package-lock.json node_modules/.lockstamp;
+      fi && npm run start:dev"
     depends_on:
       - postgres
 
