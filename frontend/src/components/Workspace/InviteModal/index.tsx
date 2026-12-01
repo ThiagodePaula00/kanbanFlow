@@ -4,6 +4,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { Mail as MailIcon, Send as SendIcon } from "lucide-react";
 import { Modal } from "@/src/components/ui/Modal";
+import { FilterSelect } from "@/src/components/ui/Select";
 import { invitationsApi } from "@/src/lib/api";
 
 /** Sends a board invitation; the recipient accepts or declines in the bell. */
@@ -81,16 +82,15 @@ export function InviteModal({
           <span className="mb-1.5 block text-[10px] font-semibold tracking-wider text-zinc-500">
             ROLE
           </span>
-          <select
+          <FilterSelect
+            ariaLabel="Invitation role"
             value={role}
-            onChange={(event) =>
-              setRole(event.target.value as "member" | "admin")
-            }
-            className="h-9 w-full rounded-lg border border-white/10 bg-zinc-900/70 px-3 text-xs text-zinc-200 outline-none"
+            onChange={(value) => setRole(value as "member" | "admin")}
+            className="w-full justify-between rounded-lg border border-white/10 bg-zinc-900/70 px-3"
           >
             <option value="member">Member</option>
             <option value="admin">Admin</option>
-          </select>
+          </FilterSelect>
         </label>
 
         <div className="flex justify-end gap-2 pt-1">

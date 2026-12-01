@@ -4,7 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Check, Loader2, Sparkles } from "lucide-react";
 import { Modal } from "@/src/components/ui/Modal";
 import { Button } from "@/src/components/ui/Button";
-import { Input, Select } from "@/src/components/ui/Input";
+import { Input } from "@/src/components/ui/Input";
+import { Select } from "@/src/components/ui/Select";
 import { PriorityBadge } from "@/src/components/ui/Badge";
 import { aiApi, type AiSuggestion } from "@/src/lib/api";
 import type { BoardColumn, Task } from "@/src/utils/task-types";
@@ -138,7 +139,7 @@ export function AIGenerateModal({
           <Select
             label="Number of tasks"
             value={count}
-            onChange={(event) => setCount(Number(event.target.value))}
+            onChange={(value) => setCount(Number(value))}
           >
             {[4, 6, 8].map((value) => (
               <option key={value} value={value}>
@@ -149,7 +150,7 @@ export function AIGenerateModal({
           <Select
             label="Add to column"
             value={column}
-            onChange={(event) => setColumn(event.target.value)}
+            onChange={setColumn}
           >
             {columns.map((item) => (
               <option key={item.name} value={item.name}>

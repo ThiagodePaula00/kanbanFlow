@@ -2,8 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, LogOut } from "lucide-react";
+import toast from "react-hot-toast";
+import { ChevronDown, LogOut, Trash2 } from "lucide-react";
+import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { useAuth } from "@/src/context/AuthContext";
+import { usersApi } from "@/src/lib/api";
 import { initials } from "@/src/lib/utils";
 
 /** Signed-in user chip in the top-right header, with the account menu. */
@@ -11,6 +14,8 @@ export function ProfileMenu() {
   const { user, logout } = useAuth();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -23,6 +28,23 @@ export function ProfileMenu() {
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
   }, [open]);
+
+  async function deleteAccount() {
+    setDeleting(true);
+    try {
+      await usersApi.deleteAccount();
+      toast.success("Your account and data were deleted");
+      setConfirmingDelete(false);
+      logout();
+      router.push("/");
+    } catch (cause) {
+      toast.error(
+        cause instanceof Error ? cause.message : "Could not delete the account",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
     <div ref={containerRef} className="relative">
@@ -57,8 +79,28 @@ export function ProfileMenu() {
           >
             <LogOut size={14} /> Log out
           </button>
+          <button
+            onClick={() => {
+              setOpen(false);
+              setConfirmingDelete(true);
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-zinc-400 transition hover:bg-rose-950/40 hover:text-rose-300"
+          >
+            <Trash2 size={14} /> Delete account
+          </button>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmingDelete}
+        onClose={() => setConfirmingDelete(false)}
+        onConfirm={() => void deleteAccount()}
+        loading={deleting}
+        danger
+        title="Delete your account?"
+        description="This permanently removes your account, the boards you own and all of their tasks. This cannot be undone."
+        confirmLabel="Delete account"
+      />
     </div>
   );
 }

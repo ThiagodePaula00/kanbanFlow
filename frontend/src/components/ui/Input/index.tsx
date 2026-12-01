@@ -2,10 +2,8 @@
 
 import type {
   InputHTMLAttributes,
-  SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
-import { ChevronDown } from "lucide-react";
 import { cn } from "@/src/lib/utils";
 
 const labelClass = "block text-xs font-medium tracking-tight text-zinc-400";
@@ -62,53 +60,6 @@ export function Textarea({
         {...props}
       />
       {error && <p className="text-xs text-rose-300">{error}</p>}
-    </div>
-  );
-}
-
-type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
-  label?: string;
-};
-
-export function Select({ label, className, id, children, ...props }: SelectProps) {
-  return (
-    <div className="space-y-1.5">
-      {label && (
-        <label htmlFor={id} className={labelClass}>
-          {label}
-        </label>
-      )}
-      <div className="relative">
-        <select
-          id={id}
-          className={cn(fieldClass, "cursor-pointer appearance-none pr-10", className)}
-          {...props}
-        >
-          {children}
-        </select>
-        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-zinc-500" />
-      </div>
-    </div>
-  );
-}
-
-export function FilterSelect({
-  className,
-  children,
-  ...props
-}: SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <div className="relative">
-      <select
-        className={cn(
-          "h-9 cursor-pointer appearance-none rounded-lg border border-white/10 bg-zinc-900/70 pl-3 pr-8 text-xs font-medium text-zinc-200 outline-none transition hover:border-white/20 focus:border-emerald-600",
-          className,
-        )}
-        {...props}
-      >
-        {children}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-zinc-500" />
     </div>
   );
 }

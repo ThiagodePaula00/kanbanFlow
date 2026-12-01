@@ -1,4 +1,11 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import {
   CurrentUser,
@@ -14,5 +21,12 @@ export class UsersController {
   @Get('search')
   search(@Query('q') q: string, @CurrentUser() user: User) {
     return this.users.search(q ?? '', user.id);
+  }
+
+  /** Self-service account deletion; only the signed-in user can be removed. */
+  @Delete('me')
+  @HttpCode(204)
+  remove(@CurrentUser() user: User) {
+    return this.users.remove(user.id);
   }
 }

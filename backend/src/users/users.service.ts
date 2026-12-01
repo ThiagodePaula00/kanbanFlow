@@ -64,4 +64,14 @@ export class UsersService {
     if (!user) throw new NotFoundException('User not found');
     return user;
   }
+
+  /**
+   * Deletes the account and everything that belongs to it. Boards the user
+   * owns cascade to their columns, tasks and activity; memberships and
+   * invitations cascade too, and tasks assigned to them become unassigned.
+   */
+  async remove(id: string) {
+    const result = await this.users.delete({ id });
+    if (!result.affected) throw new NotFoundException('User not found');
+  }
 }

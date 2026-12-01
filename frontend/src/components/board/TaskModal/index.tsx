@@ -4,7 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { GitBranch, Loader2, Trash2 } from "lucide-react";
 import { Modal } from "@/src/components/ui/Modal";
 import { Button } from "@/src/components/ui/Button";
-import { Input, Select, Textarea } from "@/src/components/ui/Input";
+import { Input, Textarea } from "@/src/components/ui/Input";
+import { Select } from "@/src/components/ui/Select";
 import { PRIORITIES } from "@/src/lib/utils";
 import type {
   BoardColumn,
@@ -125,7 +126,13 @@ export function TaskModal({
         />
 
         <div className="grid grid-cols-2 gap-4">
-          <Select label="Priority" value={form.priority} onChange={set("priority")}>
+          <Select
+            label="Priority"
+            value={form.priority}
+            onChange={(value) =>
+              setForm((current) => ({ ...current, priority: value }))
+            }
+          >
             {PRIORITIES.map((priority) => (
               <option key={priority.value} value={priority.value}>
                 {priority.label}
@@ -141,7 +148,13 @@ export function TaskModal({
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <Select label="Owner" value={form.owner} onChange={set("owner")}>
+          <Select
+            label="Owner"
+            value={form.owner}
+            onChange={(value) =>
+              setForm((current) => ({ ...current, owner: value }))
+            }
+          >
             <option value="">Unassigned</option>
             {members.map((member) => (
               <option key={member.id} value={member.name}>
@@ -149,7 +162,13 @@ export function TaskModal({
               </option>
             ))}
           </Select>
-          <Select label="Column" value={form.column} onChange={set("column")}>
+          <Select
+            label="Column"
+            value={form.column}
+            onChange={(value) =>
+              setForm((current) => ({ ...current, column: value }))
+            }
+          >
             {columns.map((column) => (
               <option key={column.name} value={column.name}>
                 {column.name}

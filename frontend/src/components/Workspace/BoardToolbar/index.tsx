@@ -1,8 +1,8 @@
 import {
-  ChevronDown as ChevronDownIcon,
   Filter as FilterIcon,
   Search as SearchIcon,
 } from "lucide-react";
+import { FilterSelect } from "@/src/components/ui/Select";
 
 type BoardToolbarProps = {
   query: string;
@@ -28,20 +28,20 @@ export function BoardToolbar({
           value={query}
         />
       </label>
-      <label className="flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-zinc-900/70 px-3 text-xs text-zinc-300">
-        <FilterIcon size={13} />
-        <select
-          className="appearance-none bg-transparent outline-none"
-          onChange={(event) => onFilterChange(event.target.value)}
+      <div className="flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-zinc-900/70 pl-3 pr-1.5 text-xs text-zinc-300">
+        <FilterIcon size={13} className="shrink-0 text-zinc-500" />
+        <FilterSelect
+          bare
+          ariaLabel="Filter by priority"
+          onChange={onFilterChange}
           value={filter}
         >
           <option>All tasks</option>
           <option>High</option>
           <option>Medium</option>
           <option>Low</option>
-        </select>
-        <ChevronDownIcon size={12} />
-      </label>
+        </FilterSelect>
+      </div>
     </div>
   );
 }
