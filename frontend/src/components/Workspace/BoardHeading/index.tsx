@@ -8,9 +8,11 @@ import {
 export function BoardHeading({
   title,
   onAddTask,
+  onShare,
 }: {
   title: string;
   onAddTask: () => void;
+  onShare: () => void;
 }) {
   return (
     <section className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
@@ -43,7 +45,10 @@ export function BoardHeading({
             </span>
           ))}
         </div>
-        <button className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 px-3 text-xs text-zinc-300 hover:bg-white/5">
+        <button
+          onClick={onShare}
+          className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 px-3 text-xs text-zinc-300 hover:bg-white/5"
+        >
           <UsersIcon size={14} /> Share
         </button>
         <button

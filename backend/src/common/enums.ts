@@ -4,6 +4,12 @@ export enum BoardRole {
   Member = 'member',
 }
 
+export enum InvitationStatus {
+  Pending = 'pending',
+  Accepted = 'accepted',
+  Declined = 'declined',
+}
+
 export enum TaskPriority {
   Low = 'low',
   Medium = 'medium',

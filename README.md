@@ -17,6 +17,7 @@ kanbanFlow is a full-stack Kanban workspace: Next.js on the frontend, NestJS + P
 - Register and log in with e-mail and password (bcrypt hash, JWT valid for 7 days).
 - Session restored from `localStorage` on reload.
 - Board access is restricted to owners and members; only owners can delete a board.
+- Board invitations: owners and admins invite by e-mail from the Share dialog, the invitee gets a real-time notification in the bell and accepts or declines it there.
 
 ### Real time
 
@@ -94,6 +95,11 @@ GET    /boards/:boardId/activity
 POST   /boards/:boardId/members           owner/admin
 DELETE /boards/:boardId/members/:userId   owner/admin
 
+POST   /boards/:boardId/invitations       owner/admin
+GET    /invitations                       pending invitations for the caller
+POST   /invitations/:invitationId/accept  invitee only
+POST   /invitations/:invitationId/decline invitee only
+
 POST   /boards/:boardId/columns
 PATCH  /boards/:boardId/columns/:columnId
 DELETE /boards/:boardId/columns/:columnId
@@ -109,7 +115,7 @@ POST   /boards/:boardId/ai/breakdown
 POST   /boards/:boardId/ai/summary
 ```
 
-Socket events: `board:join`, `board:leave`, `presence:cursor` (client → server); `presence:sync`, `presence:join`, `presence:leave`, `presence:cursor`, `board:updated`, `board:deleted`, `column:*`, `task:*`, `member:*`, `activity:created` (server → client).
+Socket events: `board:join`, `board:leave`, `presence:cursor` (client → server); `presence:sync`, `presence:join`, `presence:leave`, `presence:cursor`, `board:updated`, `board:deleted`, `column:*`, `task:*`, `member:*`, `activity:created`, `invitation:created` (server → client). Each signed-in socket also joins a personal room, used for invitations.
 
 ## Run the development environment
 
@@ -235,6 +241,8 @@ columns          id, board_id, title, position, color, created_at
 tasks            id, board_id, column_id, title, description, priority,
                  due_date, assignee_id, created_by, position, created_at, updated_at
 activities       id, board_id, user_id, action, message, metadata (jsonb), created_at
+invitations      id, board_id, inviter_id, invitee_id, role, status,
+                 created_at, responded_at
 ```
 
 Positions are spaced by `1000` so items can be reordered without reindexing a whole column. Relations cascade deletes from boards to columns/tasks and null out assignees when a user is removed.
@@ -244,8 +252,5 @@ Positions are spaced by `1000` so items can be reordered without reindexing a wh
 - Schema is managed with `synchronize` in development; migrations are still to be added for production.
 - The kanban UI sends only the target column on drag, so moved cards go to the end of the column; column positions are supported by the API but columns are not draggable yet.
 - Presence is broadcast by the gateway but not drawn in the UI yet.
-- Inviting members is available in the API; there is no invite modal in the UI.
-- Dashboard, My Tasks, Calendar, Team, and Settings still reuse the workspace shell instead of their own content.
+- My Tasks and Team still reuse the workspace shell instead of their own content.
 - Without `GEMINI_API_KEY`, AI endpoints use local heuristics and the UI shows a “local” badge.
-
-See [explain.md](./explain.md) for the detailed implementation notes and code excerpts.

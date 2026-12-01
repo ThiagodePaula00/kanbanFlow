@@ -1,23 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  CalendarDays as CalendarDaysIcon,
+  ChevronsLeft as ChevronsLeftIcon,
+  ChevronsRight as ChevronsRightIcon,
   CircleHelp as CircleHelpIcon,
   LayoutGrid as LayoutGridIcon,
   ListTodo as ListTodoIcon,
   Loader2,
-  Plus as PlusIcon,
-  Settings as SettingsIcon,
-  Sparkles as SparklesIcon,
-  CalendarDays as CalendarDaysIcon,
+  LogOut as LogOutIcon,
   MoreHorizontal as MoreHorizontalIcon,
+  Plus as PlusIcon,
 } from "lucide-react";
 import { PromptDialog } from "@/src/components/ui/PromptDialog";
 import { useAuth } from "@/src/context/AuthContext";
 import { useBoards } from "@/src/context/BoardsContext";
-import { initials } from "@/src/lib/utils";
 
 const primaryLinks = [
   { name: "Overview", href: "/dashboard", icon: LayoutGridIcon },
@@ -25,11 +25,59 @@ const primaryLinks = [
   { name: "Calendar", href: "/calendar", icon: CalendarDaysIcon },
 ];
 
-export function DesktopSidebar({ active }: { active: string }) {
+const boardInitials = (title: string) =>
+  title
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase() || "•";
+
+const SIDEBAR_STORAGE_KEY = "kanbanflow:sidebar-collapsed";
+const SIDEBAR_EVENT = "kanbanflow:sidebar-change";
+
+const subscribeToSidebar = (onChange: () => void) => {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(SIDEBAR_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(SIDEBAR_EVENT, onChange);
+  };
+};
+
+const getSidebarCollapsed = () => {
+  if (typeof window === "undefined") return false;
+  return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1";
+};
+
+const getServerSidebarCollapsed = () => false;
+
+const storeSidebarCollapsed = (collapsed: boolean) => {
+  try {
+    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? "1" : "0");
+  } catch {
+    /* Storage can be unavailable (private mode); keep the session state. */
+  }
+  window.dispatchEvent(new Event(SIDEBAR_EVENT));
+};
+
+export function DesktopSidebar({
+  active,
+  onSearch,
+}: {
+  active: string;
+  onSearch?: () => void;
+}) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user } = useAuth();
+  const { logout } = useAuth();
   const { boards, loading, create } = useBoards();
+  const collapsed = useSyncExternalStore(
+    subscribeToSidebar,
+    getSidebarCollapsed,
+    getServerSidebarCollapsed,
+  );
   const [creating, setCreating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -45,126 +93,207 @@ export function DesktopSidebar({ active }: { active: string }) {
   }
 
   return (
-    <aside className="hidden w-60 shrink-0 flex-col border-r border-white/10 bg-zinc-900/70 p-4 md:flex">
-      <Link
-        href="/"
-        className="mx-auto flex w-full max-w-5xl items-center gap-2.5 pb-5 font-bold text-white"
+    <aside
+      className={`hidden shrink-0 flex-col border-r border-white/10 bg-zinc-900/70 transition-[width] duration-200 ease-out md:flex ${
+        collapsed ? "w-16 items-center px-2 py-4" : "w-60 p-4"
+      }`}
+    >
+      <div
+        className={`flex w-full flex-col gap-3 ${
+          collapsed ? "items-center" : "items-start pb-5"
+        }`}
       >
-        <span className="text-lg font-bold tracking-tight">
-          kanban<span className="text-emerald-300">Flow</span>
-        </span>
-      </Link>
-      <button className="mb-7 flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-2 text-left">
-        <span className="grid size-8 place-items-center rounded-lg bg-emerald-950 font-bold text-emerald-200">
-          S
-        </span>
-        <span className="flex-1">
-          <strong className="block text-xs text-white">Studio North</strong>
-          <small className="text-[10px] text-zinc-500">Free workspace</small>
-        </span>
-        <MoreHorizontalIcon size={16} className="text-zinc-500" />
-      </button>
-      <p className="mb-2 px-2 text-[9px] font-semibold tracking-widest text-zinc-500">
-        WORKSPACE
-      </p>
-      <nav className="grid gap-1">
-        {primaryLinks.map(({ name, href, icon: Icon }) => (
-          <Link
-            key={name}
-            href={href}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-xs transition ${active === name ? "bg-emerald-950/70 font-semibold text-emerald-200" : "text-zinc-400 hover:bg-white/5 hover:text-white"}`}
-          >
-            <Icon size={16} />
-            {name}
-          </Link>
-        ))}
-      </nav>
-      <div className="mb-2 mt-8 flex items-center justify-between px-2">
-        <p className="text-[9px] font-semibold tracking-widest text-zinc-500">
-          YOUR BOARDS
-        </p>
-        <button
-          aria-label="Add board"
-          onClick={() => setCreating(true)}
-          className="text-zinc-500 hover:text-white"
+        <Link
+          href="/"
+          title="kanbanFlow"
+          className="flex items-center gap-2.5 font-bold text-white"
         >
-          <PlusIcon size={14} />
+          {collapsed ? (
+            <span className="grid size-8 place-items-center rounded-lg bg-brand text-sm font-bold text-white">
+              k
+            </span>
+          ) : (
+            <span className="text-lg font-bold tracking-tight">
+              kanban<span className="text-emerald-300">Flow</span>
+            </span>
+          )}
+        </Link>
+        <button
+          onClick={() => storeSidebarCollapsed(!collapsed)}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="grid size-7 shrink-0 place-items-center rounded-lg text-zinc-500 transition hover:bg-white/5 hover:text-white"
+        >
+          {collapsed ? (
+            <ChevronsRightIcon size={16} />
+          ) : (
+            <ChevronsLeftIcon size={16} />
+          )}
         </button>
       </div>
-      <nav className="grid gap-1">
-        {loading && (
+
+      {!collapsed && (
+        <button className="mb-7 flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-2 text-left">
+          <span className="grid size-8 place-items-center rounded-lg bg-emerald-950 font-bold text-emerald-200">
+            S
+          </span>
+          <span className="flex-1">
+            <strong className="block text-xs text-white">Studio North</strong>
+            <small className="text-[10px] text-zinc-500">Free workspace</small>
+          </span>
+          <MoreHorizontalIcon size={16} className="text-zinc-500" />
+        </button>
+      )}
+
+      {collapsed ? (
+        <span className="mb-2 h-px w-8 bg-white/10" />
+      ) : (
+        <p className="mb-2 px-2 text-[9px] font-semibold tracking-widest text-zinc-500">
+          WORKSPACE
+        </p>
+      )}
+      <nav className={collapsed ? "grid justify-items-center gap-1" : "grid gap-1"}>
+        {primaryLinks.map(({ name, href, icon: Icon }) => {
+          const isActive = active === name;
+          return (
+            <Link
+              key={name}
+              href={href}
+              title={collapsed ? name : undefined}
+              aria-label={name}
+              className={`flex items-center rounded-lg text-xs transition ${
+                collapsed ? "size-9 justify-center" : "gap-3 px-3 py-2.5"
+              } ${
+                isActive
+                  ? "bg-emerald-950/70 font-semibold text-emerald-200"
+                  : "text-zinc-400 hover:bg-white/5 hover:text-white"
+              }`}
+            >
+              <Icon size={16} />
+              {!collapsed && name}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {collapsed ? (
+        <span className="my-3 h-px w-8 bg-white/10" />
+      ) : (
+        <div className="mb-2 mt-8 flex items-center justify-between px-2">
+          <p className="text-[9px] font-semibold tracking-widest text-zinc-500">
+            YOUR BOARDS
+          </p>
+          <button
+            aria-label="Add board"
+            onClick={() => setCreating(true)}
+            className="text-zinc-500 hover:text-white"
+          >
+            <PlusIcon size={14} />
+          </button>
+        </div>
+      )}
+      <nav
+        className={
+          collapsed ? "grid w-full justify-items-center gap-1" : "grid gap-1"
+        }
+      >
+        {loading && !collapsed && (
           <span className="flex items-center gap-2 px-3 py-2 text-[11px] text-zinc-500">
             <Loader2 size={12} className="animate-spin" /> Loading boards…
           </span>
         )}
-        {!loading && boards.length === 0 && (
+        {!loading && boards.length === 0 && !collapsed && (
           <span className="px-3 py-2 text-[11px] text-zinc-500">
             No boards yet.
           </span>
         )}
-        {boards.map((board) => (
-          <Link
-            key={board.id}
-            href={`/board/${board.id}`}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs transition ${
-              pathname === `/board/${board.id}`
-                ? "bg-white/5 font-semibold text-white"
-                : "text-zinc-400 hover:bg-white/5 hover:text-white"
-            }`}
-          >
-            <i
-              className={`size-2 rounded-sm ${
-                board.color === "amber" ? "bg-amber-400" : "bg-emerald-400"
+        {boards.map((board) => {
+          const isActive = pathname === `/board/${board.id}`;
+          if (collapsed) {
+            return (
+              <Link
+                key={board.id}
+                href={`/board/${board.id}`}
+                title={board.title}
+                aria-label={board.title}
+                className={`grid size-8 place-items-center rounded-lg text-[9px] font-bold transition ${
+                  board.color === "amber"
+                    ? "bg-amber-500/15 text-amber-300"
+                    : "bg-emerald-500/15 text-emerald-300"
+                } ${isActive ? "ring-1 ring-emerald-300/60" : "hover:bg-white/10"}`}
+              >
+                {boardInitials(board.title)}
+              </Link>
+            );
+          }
+          return (
+            <Link
+              key={board.id}
+              href={`/board/${board.id}`}
+              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs transition ${
+                isActive
+                  ? "bg-white/5 font-semibold text-white"
+                  : "text-zinc-400 hover:bg-white/5 hover:text-white"
               }`}
-            />
-            <span className="min-w-0 flex-1 truncate">{board.title}</span>
-            {typeof board.taskCount === "number" && (
-              <span className="text-[9px] text-zinc-600">{board.taskCount}</span>
-            )}
-          </Link>
-        ))}
+            >
+              <i
+                className={`size-2 rounded-sm ${
+                  board.color === "amber" ? "bg-amber-400" : "bg-emerald-400"
+                }`}
+              />
+              <span className="min-w-0 flex-1 truncate">{board.title}</span>
+              {typeof board.taskCount === "number" && (
+                <span className="text-[9px] text-zinc-600">{board.taskCount}</span>
+              )}
+            </Link>
+          );
+        })}
       </nav>
-      <button
-        onClick={() => setCreating(true)}
-        className="flex items-center gap-2 px-3 py-2 text-left text-xs text-zinc-500 hover:text-white"
-      >
-        <PlusIcon size={14} /> Create a board
-      </button>
-      <div className="mt-auto">
-        <div className="mb-4 rounded-xl border border-emerald-800/30 bg-emerald-950/20 p-3">
-          <span className="flex items-center gap-2 text-[9px] font-semibold tracking-wider text-emerald-200">
-            <SparklesIcon size={13} /> MAKE MORE ROOM
-          </span>
-          <p className="my-2 text-[10px] leading-4 text-zinc-400">
-            Upgrade your workspace to unlock more possibilities.
-          </p>
-          <button className="text-[10px] font-semibold text-emerald-200">
-            Explore plans <span className="ml-3">→</span>
-          </button>
-        </div>
-        <Link
-          href="/settings"
-          className="flex items-center gap-3 rounded-lg px-3 py-2 text-xs text-zinc-400 hover:bg-white/5"
+      {collapsed ? (
+        <button
+          onClick={() => setCreating(true)}
+          aria-label="Create a board"
+          title="Create a board"
+          className="mt-1 grid size-8 place-items-center rounded-lg text-zinc-500 transition hover:bg-white/5 hover:text-white"
         >
-          <SettingsIcon size={15} /> Settings
-        </Link>
-        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-xs text-zinc-400 hover:bg-white/5">
-          <CircleHelpIcon size={15} /> Help &amp; support
+          <PlusIcon size={15} />
         </button>
-        <div className="mt-3 flex items-center gap-2 border-t border-white/10 px-2 pt-3">
-          <span className="grid size-8 place-items-center rounded-full bg-amber-950 text-[9px] font-bold text-amber-200">
-            {initials(user?.name ?? "Alex Morgan")}
-          </span>
-          <span className="flex-1">
-            <strong className="block text-[10px] text-zinc-200">
-              {user?.name ?? "Alex Morgan"}
-            </strong>
-            <small className="block max-w-32 truncate text-[9px] text-zinc-500">
-              {user?.email ?? "sign in to sync"}
-            </small>
-          </span>
-          <MoreHorizontalIcon size={16} className="text-zinc-500" />
-        </div>
+      ) : (
+        <button
+          onClick={() => setCreating(true)}
+          className="flex items-center gap-2 px-3 py-2 text-left text-xs text-zinc-500 hover:text-white"
+        >
+          <PlusIcon size={14} /> Create a board
+        </button>
+      )}
+
+      <div className={`mt-auto ${collapsed ? "grid justify-items-center gap-1" : ""}`}>
+        <button
+          onClick={onSearch}
+          title="Search tasks and pages"
+          aria-label="Help and search"
+          className={`flex items-center rounded-lg text-xs text-zinc-400 hover:bg-white/5 hover:text-white ${
+            collapsed ? "size-9 justify-center" : "w-full gap-3 px-3 py-2"
+          }`}
+        >
+          <CircleHelpIcon size={15} />
+          {!collapsed && "Help & search"}
+        </button>
+        <button
+          onClick={() => {
+            logout();
+            router.push("/login");
+          }}
+          title="Log out"
+          aria-label="Log out"
+          className={`flex items-center rounded-lg text-xs text-zinc-400 hover:bg-rose-950/40 hover:text-rose-300 ${
+            collapsed ? "size-9 justify-center" : "w-full gap-3 px-3 py-2"
+          }`}
+        >
+          <LogOutIcon size={15} />
+          {!collapsed && "Log out"}
+        </button>
       </div>
 
       <PromptDialog

@@ -13,4 +13,9 @@ export class RealtimeService {
   emit(boardId: string, event: string, payload: unknown) {
     this.server?.to(`board:${boardId}`).emit(event, payload);
   }
+
+  /** Sends an event to every socket signed in as that user. */
+  notifyUser(userId: string, event: string, payload: unknown) {
+    this.server?.to(`user:${userId}`).emit(event, payload);
+  }
 }

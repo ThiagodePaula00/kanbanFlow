@@ -1,4 +1,5 @@
-import Workspace from "@/src/components/Workspace";
+import { CalendarView } from "@/src/components/Calendar";
+
 export default function CalendarPage() {
-  return <Workspace section="Calendar" />;
+  return <CalendarView />;
 }

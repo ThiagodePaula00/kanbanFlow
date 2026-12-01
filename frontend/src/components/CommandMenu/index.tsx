@@ -11,7 +11,6 @@ import {
   LayoutDashboard,
   ListTodo,
   Search,
-  Settings,
   Users,
 } from "lucide-react";
 import { cn } from "@/src/lib/utils";
@@ -58,7 +57,6 @@ export function CommandMenu({
       { id: "my-tasks", label: "Go to My tasks", icon: ListTodo, onSelect: go("/my-tasks") },
       { id: "calendar", label: "Go to Calendar", icon: Calendar, onSelect: go("/calendar") },
       { id: "team", label: "Go to Team", icon: Users, onSelect: go("/team") },
-      { id: "settings", label: "Go to Settings", icon: Settings, onSelect: go("/settings") },
     ];
     const taskItems: Item[] = tasks.map((task) => ({
       id: `task-${task.id}`,

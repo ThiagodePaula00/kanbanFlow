@@ -1,18 +1,13 @@
 "use client";
 import Link from "next/link";
-import {
-  Bell as BellIcon,
-  LayoutGrid as LayoutGridIcon,
-  Menu as MenuIcon,
-  X as XIcon,
-} from "lucide-react";
+import { Menu as MenuIcon, X as XIcon } from "lucide-react";
 import { useState } from "react";
+import { NotificationsBell } from "../NotificationsBell";
 
 const links = [
   ["Overview", "/dashboard"],
   ["My tasks", "/my-tasks"],
   ["Calendar", "/calendar"],
-  ["Settings", "/settings"],
 ];
 
 export function MobileHeader({ title }: { title: string }) {
@@ -30,9 +25,7 @@ export function MobileHeader({ title }: { title: string }) {
       </Link>
       <span className="text-xs text-zinc-400">{title}</span>
       <div className="flex items-center gap-3">
-        <button aria-label="Notifications" className="text-zinc-400">
-          <BellIcon size={17} />
-        </button>
+        <NotificationsBell />
         <button
           aria-label={open ? "Close menu" : "Open menu"}
           onClick={() => setOpen((value) => !value)}

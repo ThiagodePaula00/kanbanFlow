@@ -21,6 +21,12 @@ export type ActivityEntry = {
   id: string;
   message: string;
   at: string;
+  user?: {
+    id?: string;
+    name: string;
+    initials?: string;
+    avatar?: string | null;
+  } | null;
 };
 
 export const boardColumns: BoardColumn[] = [

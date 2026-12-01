@@ -13,12 +13,12 @@ import { CommandMenu } from "@/src/components/CommandMenu";
 import { AIGenerateModal } from "@/src/components/ai/AIGenerateModal";
 import { AISummaryModal } from "@/src/components/ai/AISummaryModal";
 import { BoardHeading } from "./BoardHeading";
+import { InviteModal } from "./InviteModal";
 import { BoardStats } from "./BoardStats";
 import { BoardToolbar } from "./BoardToolbar";
-import { DesktopSidebar } from "./DesktopSidebar";
 import { KanbanBoard } from "@/src/components/board/KanbanBoard";
 import { TaskModal } from "@/src/components/board/TaskModal";
-import { MobileHeader } from "./MobileHeader";
+import { WorkspaceShell } from "./WorkspaceShell";
 import { PromptDialog } from "@/src/components/ui/PromptDialog";
 import { useBoards } from "@/src/context/BoardsContext";
 import { useBoard } from "@/src/hooks/useBoard";
@@ -61,6 +61,7 @@ export default function Workspace({
     column: columns[0]?.name ?? "To do",
   });
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [addColumnOpen, setAddColumnOpen] = useState(false);
@@ -148,85 +149,76 @@ export default function Workspace({
     (section === "Overview" ? boards[0]?.title ?? "Product launch" : section);
 
   return (
-    <div className="flex min-h-screen bg-void text-frost">
-      <DesktopSidebar active={section} />
-      <main className="min-w-0 flex-1">
-        <MobileHeader title={section} />
-        <div className="hidden h-14 items-center justify-between border-b border-white/10 bg-asphalt/60 px-8 md:flex">
-          <div className="flex items-center gap-2 text-xs text-zinc-500">
-            Workspace <span>/</span>{" "}
-            <strong className="font-medium text-zinc-300">{section}</strong>
-          </div>
-          <div className="grid size-7 place-items-center rounded-full bg-emerald-950 text-[9px] font-bold text-emerald-200">
-            AM
-          </div>
+    <WorkspaceShell section={section} onSearch={() => setCommandOpen(true)}>
+      <div className="mx-auto max-w-375">
+        <BoardHeading
+          title={boardTitle}
+          onAddTask={() => openNewTask(columns[0]?.name ?? "To do")}
+          onShare={() => setInviteOpen(true)}
+        />
+
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+          <button
+            onClick={() => setActivityOpen(true)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs text-zinc-300 transition hover:bg-white/5"
+          >
+            <ActivityIcon size={14} /> Activity
+          </button>
+          <button
+            onClick={() => setSummaryOpen(true)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs text-zinc-300 transition hover:bg-white/5"
+          >
+            <FileText size={14} /> Summary
+          </button>
+          <button
+            onClick={() =>
+              setAiGen({ open: true, column: columns[0]?.name ?? "To do" })
+            }
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-semibold text-white transition hover:bg-brand-bright"
+          >
+            <Sparkles size={14} /> AI tasks
+          </button>
         </div>
-        <div className="mx-auto max-w-375 p-4 sm:p-6 lg:p-8">
-          <BoardHeading title={boardTitle} onAddTask={() => openNewTask(columns[0]?.name ?? "To do")} />
 
-          <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
-            <button
-              onClick={() => setActivityOpen(true)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs text-zinc-300 transition hover:bg-white/5"
-            >
-              <ActivityIcon size={14} /> Activity
-            </button>
-            <button
-              onClick={() => setSummaryOpen(true)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs text-zinc-300 transition hover:bg-white/5"
-            >
-              <FileText size={14} /> Summary
-            </button>
-            <button
-              onClick={() => setAiGen({ open: true, column: columns[0]?.name ?? "To do" })}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-semibold text-white transition hover:bg-brand-bright"
-            >
-              <Sparkles size={14} /> AI tasks
-            </button>
-          </div>
+        <BoardStats tasks={tasks} />
+        <BoardToolbar
+          query={query}
+          onQueryChange={setQuery}
+          filter={filter}
+          onFilterChange={setFilter}
+        />
 
-          <BoardStats tasks={tasks} />
-          <BoardToolbar
-            query={query}
-            onQueryChange={setQuery}
-            filter={filter}
-            onFilterChange={setFilter}
+        <div className="mt-1 h-[calc(100vh-320px)] min-h-96 overflow-hidden">
+          <KanbanBoard
+            columns={columns}
+            tasks={filteredTasks}
+            onTaskClick={openTask}
+            onAddTask={openNewTask}
+            onAiGenerate={(column) => setAiGen({ open: true, column })}
+            onMoveTask={(taskId, column) => void moveTask(taskId, column)}
+            onRenameColumn={renameColumn}
+            onDeleteColumn={deleteColumn}
+            onAddColumn={() => setAddColumnOpen(true)}
           />
-
-          <div className="mt-1 h-[calc(100vh-320px)] min-h-96 overflow-hidden">
-            <KanbanBoard
-              columns={columns}
-              tasks={filteredTasks}
-              onTaskClick={openTask}
-              onAddTask={openNewTask}
-              onAiGenerate={(column) => setAiGen({ open: true, column })}
-              onMoveTask={(taskId, column) => void moveTask(taskId, column)}
-              onRenameColumn={renameColumn}
-              onDeleteColumn={deleteColumn}
-              onAddColumn={() => setAddColumnOpen(true)}
-            />
-          </div>
-
-          <footer className="mt-4 flex items-center justify-between text-[10px] text-zinc-600">
-            <button
-              onClick={() => setCommandOpen(true)}
-              className="flex items-center gap-1.5 transition hover:text-zinc-300"
-            >
-              <CommandIcon size={12} />
-              <kbd className="rounded border border-white/10 px-1">K</kbd> Quick
-              search
-            </button>
-            <span className="flex items-center gap-1.5">
-              Last synced just now
-              <i className="inline-block size-1.5 rounded-full bg-emerald-400" />
-            </span>
-          </footer>
         </div>
-      </main>
+
+        <footer className="mt-4 flex items-center text-[10px] text-zinc-600">
+          <button
+            onClick={() => setCommandOpen(true)}
+            className="flex items-center gap-1.5 transition hover:text-zinc-300"
+          >
+            <CommandIcon size={12} />
+            <kbd className="rounded border border-white/10 px-1">K</kbd> Quick
+            search
+          </button>
+        </footer>
+      </div>
 
       <TaskModal
         open={taskModal.open}
-        onClose={() => setTaskModal({ open: false, task: null, column: taskModal.column })}
+        onClose={() =>
+          setTaskModal({ open: false, task: null, column: taskModal.column })
+        }
         task={taskModal.task}
         defaultColumn={taskModal.column}
         columns={columns}
@@ -253,11 +245,19 @@ export default function Workspace({
         onClose={() => setSummaryOpen(false)}
         tasks={tasks}
         boardId={activeBoardId}
+        boardTitle={boardTitle}
+      />
+      <InviteModal
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        boardId={activeBoardId}
+        boardTitle={board?.title}
       />
       <ActivityFeed
         open={activityOpen}
         onClose={() => setActivityOpen(false)}
         entries={activity}
+        boardId={activeBoardId}
       />
       <CommandMenu
         open={commandOpen}
@@ -278,6 +278,6 @@ export default function Workspace({
           setAddColumnOpen(false);
         }}
       />
-    </div>
+    </WorkspaceShell>
   );
 }

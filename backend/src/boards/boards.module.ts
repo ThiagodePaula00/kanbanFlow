@@ -12,6 +12,9 @@ import { BoardsService } from './boards.service.js';
 import { BoardColumn } from './column.entity.js';
 import { ColumnsController } from './columns.controller.js';
 import { ColumnsService } from './columns.service.js';
+import { Invitation } from './invitation.entity.js';
+import { InvitationsController } from './invitations.controller.js';
+import { InvitationsService } from './invitations.service.js';
 import { Task } from './task.entity.js';
 import { TasksController } from './tasks.controller.js';
 import { TasksService } from './tasks.service.js';
@@ -24,16 +27,23 @@ import { TasksService } from './tasks.service.js';
       BoardColumn,
       Task,
       Activity,
+      Invitation,
     ]),
     ActivitiesModule,
     RealtimeModule,
     UsersModule,
   ],
-  controllers: [BoardsController, ColumnsController, TasksController],
+  controllers: [
+    BoardsController,
+    ColumnsController,
+    TasksController,
+    InvitationsController,
+  ],
   providers: [
     BoardsService,
     ColumnsService,
     TasksService,
+    InvitationsService,
     BoardAccessGuard,
   ],
   exports: [TypeOrmModule, BoardsService, ColumnsService, BoardAccessGuard],

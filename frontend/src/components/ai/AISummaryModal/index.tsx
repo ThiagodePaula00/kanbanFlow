@@ -17,6 +17,7 @@ type AISummaryModalProps = {
   onClose: () => void;
   tasks: Task[];
   boardId?: string;
+  boardTitle?: string;
 };
 
 function Section({
@@ -96,8 +97,13 @@ export function AISummaryModal({
   onClose,
   tasks,
   boardId,
+  boardTitle,
 }: AISummaryModalProps) {
-  const [remote, setRemote] = useState<AiSummaryResponse | null>(null);
+  // Keyed by board so a summary from another board is never shown here.
+  const [remote, setRemote] = useState<{
+    boardId?: string;
+    data: AiSummaryResponse;
+  } | null>(null);
   const fallback = useMemo(() => localSummary(tasks), [tasks]);
 
   useEffect(() => {
@@ -107,7 +113,7 @@ export function AISummaryModal({
     aiApi
       .summary(boardId)
       .then((result) => {
-        if (active) setRemote(result);
+        if (active) setRemote({ boardId, data: result });
       })
       .catch(() => {
         /* The locally computed summary is shown instead. */
@@ -116,9 +122,10 @@ export function AISummaryModal({
     return () => {
       active = false;
     };
-  }, [open, boardId, tasks]);
+  }, [open, boardId]);
 
-  const data = remote ?? fallback;
+  const data =
+    remote && remote.boardId === boardId ? remote.data : fallback;
 
   return (
     <Modal
@@ -130,7 +137,9 @@ export function AISummaryModal({
           <FileText className="size-5 text-emerald-400" /> AI sprint summary
         </span>
       }
-      description="A quick read on where the board stands."
+      description={`A quick read on where ${
+        boardTitle ? `“${boardTitle}”` : "this board"
+      } stands.`}
     >
       <div className="space-y-5">
         <p className="rounded-xl border border-emerald-700/20 bg-emerald-950/40 p-4 text-sm leading-6 text-zinc-200">

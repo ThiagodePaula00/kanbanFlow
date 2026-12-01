@@ -42,6 +42,20 @@ const toMember = (member: BoardDetail["members"][number]): BoardMember => ({
 });
 
 /**
+ * The socket echo (`task:created`) and the HTTP response carry the same task:
+ * the optimistic card is replaced by an entity that may already be in state.
+ */
+const withoutDuplicates = (items: Task[]) => {
+  const seen = new Set<string>();
+  return items.filter((task) => {
+    const id = String(task.id);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+};
+
+/**
  * Board state that is optimistic first: the UI updates immediately and the
  * call to the NestJS API happens in the background. If the request fails, the
  * change is kept for the current session.
@@ -72,6 +86,7 @@ export function useBoard(boardId?: string) {
           id: entry.id,
           message: entry.message,
           at: entry.at,
+          user: entry.user ?? null,
         })),
       );
     }
@@ -118,11 +133,15 @@ export function useBoard(boardId?: string) {
     socket.emit("board:join", boardId);
 
     const upsert = (task: Task) =>
-      setTasks((current) =>
-        current.some((item) => item.id === task.id)
-          ? current.map((item) => (item.id === task.id ? task : item))
-          : [...current, task],
-      );
+      setTasks((current) => {
+        const index = current.findIndex(
+          (item) => String(item.id) === String(task.id),
+        );
+        if (index === -1) return [...current, task];
+        const next = [...current];
+        next[index] = task;
+        return withoutDuplicates(next);
+      });
     const remove = ({ id }: { id: Task["id"] }) =>
       setTasks((current) => current.filter((task) => task.id !== id));
     const onActivity = (entry: ActivityEntry) =>
@@ -187,7 +206,11 @@ export function useBoard(boardId?: string) {
           assigneeId: localTask.assigneeId ?? undefined,
         });
         setTasks((current) =>
-          current.map((task) => (task.id === localTask.id ? saved : task)),
+          withoutDuplicates(
+            current.map((task) =>
+              String(task.id) === String(localTask.id) ? saved : task,
+            ),
+          ),
         );
         return saved;
       } catch {

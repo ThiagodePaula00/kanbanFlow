@@ -1,4 +1,5 @@
-import Workspace from "@/src/components/Workspace";
+import { DashboardView } from "@/src/components/Dashboard";
+
 export default function DashboardPage() {
-  return <Workspace />;
+  return <DashboardView />;
 }

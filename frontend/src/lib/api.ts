@@ -125,6 +125,22 @@ export const aiApi = {
     ),
 };
 
+export const invitationsApi = {
+  list: () => request<Invitation[]>("/invitations"),
+  create: (
+    boardId: string,
+    data: { email: string; role?: "member" | "admin" },
+  ) =>
+    request<Invitation>(
+      `/boards/${boardId}/invitations`,
+      json("POST", data),
+    ),
+  accept: (id: string) =>
+    request<Invitation>(`/invitations/${id}/accept`, json("POST")),
+  decline: (id: string) =>
+    request<Invitation>(`/invitations/${id}/decline`, json("POST")),
+};
+
 export const usersApi = {
   search: (q: string) =>
     request<User[]>(`/users/search?q=${encodeURIComponent(q)}`),
@@ -146,6 +162,8 @@ export type Board = {
   taskCount?: number;
   memberCount?: number;
   isOwner?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 };
 export type TaskPriority = "High" | "Medium" | "Low" | "Urgent";
 export type Task = {
@@ -182,6 +200,14 @@ export type ActivityLog = {
   id: string;
   message: string;
   at: string;
+  action?: string;
+  user?: {
+    id: string;
+    name: string;
+    email?: string;
+    initials?: string;
+    avatar?: string | null;
+  } | null;
 };
 export type BoardDetail = {
   board: Board;
@@ -199,6 +225,22 @@ export type AiTasksResponse = {
   source: "gemini" | "local";
   tasks: AiSuggestion[];
   column?: ColumnDto;
+};
+export type Invitation = {
+  id: string;
+  boardId: string;
+  boardTitle: string;
+  boardColor?: string | null;
+  role: "owner" | "admin" | "member";
+  status: "pending" | "accepted" | "declined";
+  createdAt: string;
+  inviter?: {
+    id: string;
+    name: string;
+    email?: string;
+    initials?: string;
+    avatar?: string | null;
+  } | null;
 };
 export type AiSummaryResponse = {
   source: "gemini" | "local";

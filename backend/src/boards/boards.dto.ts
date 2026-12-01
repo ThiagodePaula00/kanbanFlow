@@ -66,6 +66,15 @@ export class AddMemberDto {
   role?: BoardRole;
 }
 
+export class CreateInvitationDto {
+  @IsEmail()
+  email: string;
+
+  @IsOptional()
+  @IsEnum(BoardRole)
+  role?: BoardRole;
+}
+
 export class CreateColumnDto {
   @IsString()
   @Length(1, 120)

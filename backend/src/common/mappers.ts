@@ -3,6 +3,7 @@ import type { BoardMember } from '../boards/board-member.entity.js';
 import type { BoardColumn } from '../boards/column.entity.js';
 import type { Task } from '../boards/task.entity.js';
 import type { Activity } from '../boards/activity.entity.js';
+import type { Invitation } from '../boards/invitation.entity.js';
 import { TaskPriority } from './enums.js';
 import type { User } from '../users/user.entity.js';
 
@@ -104,6 +105,17 @@ export const toMemberView = (member: BoardMember) => ({
   initials: initialsOf(member.user?.name ?? ''),
   role: member.role,
   joinedAt: member.joinedAt,
+});
+
+export const toInvitationView = (invitation: Invitation) => ({
+  id: invitation.id,
+  boardId: invitation.boardId,
+  boardTitle: invitation.board?.title ?? '',
+  boardColor: invitation.board?.color ?? null,
+  role: invitation.role,
+  status: invitation.status,
+  createdAt: invitation.createdAt,
+  inviter: invitation.inviter ? toUserView(invitation.inviter) : null,
 });
 
 export const toActivityView = (activity: Activity) => ({

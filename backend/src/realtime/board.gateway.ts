@@ -76,6 +76,9 @@ export class BoardGateway
         email: payload.email,
         initials: initialsOf(payload.name),
       };
+      // Personal room for notifications that are not scoped to a board yet,
+      // such as board invitations.
+      await client.join(`user:${payload.sub}`);
     } catch {
       client.disconnect(true);
     }

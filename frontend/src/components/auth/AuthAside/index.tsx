@@ -24,7 +24,7 @@ export function AuthAside({
   subtitle = "Turn a one-line goal into a prioritized backlog and keep your whole team moving in real time.",
 }: AuthAsideProps) {
   return (
-    <aside className="relative hidden w-1/2 overflow-hidden border-l border-white/10 bg-emerald-950 lg:flex">
+    <aside className="relative hidden self-stretch overflow-hidden border-l border-white/10 bg-emerald-950 lg:flex">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,#065f46_0%,transparent_55%)] opacity-45" />
       <PanelGlow className="mix-blend-screen" />
 

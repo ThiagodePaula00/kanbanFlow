@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Menu as MenuIcon, X as XIcon } from "lucide-react";
+import { useAuth } from "@/src/context/AuthContext";
 
 const links = [
   ["Features", "#features"],
@@ -11,6 +12,7 @@ const links = [
 
 export default function LandingHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { user, logout } = useAuth();
 
   const scrollToTop = () => {
     setMenuOpen(false);
@@ -49,18 +51,37 @@ export default function LandingHeader() {
           </nav>
 
           <div className="hidden items-center gap-2 sm:flex">
-            <Link
-              href="/login"
-              className="rounded-full px-4 py-2 text-sm font-medium text-zinc-300 transition hover:text-white"
-            >
-              Log in
-            </Link>
-            <Link
-              href="/register"
-              className="rounded-full bg-emerald-700 px-5 py-2 text-sm font-semibold text-white transition hover:bg-emerald-600 shadow-sm"
-            >
-              Get started
-            </Link>
+            {user ? (
+              <>
+                <button
+                  onClick={logout}
+                  className="rounded-full px-4 py-2 text-sm font-medium text-zinc-300 transition hover:text-white"
+                >
+                  Log out
+                </button>
+                <Link
+                  href="/dashboard"
+                  className="rounded-full bg-emerald-700 px-5 py-2 text-sm font-semibold text-white transition hover:bg-emerald-600 shadow-sm"
+                >
+                  Go to workspace
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="rounded-full px-4 py-2 text-sm font-medium text-zinc-300 transition hover:text-white"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/register"
+                  className="rounded-full bg-emerald-700 px-5 py-2 text-sm font-semibold text-white transition hover:bg-emerald-600 shadow-sm"
+                >
+                  Get started
+                </Link>
+              </>
+            )}
           </div>
 
           <button
@@ -84,20 +105,43 @@ export default function LandingHeader() {
                 {label}
               </a>
             ))}
-            <Link
-              href="/login"
-              onClick={() => setMenuOpen(false)}
-              className="rounded-xl px-3 py-2.5 text-sm font-medium text-zinc-300 hover:bg-white/5"
-            >
-              Log in
-            </Link>
-            <Link
-              href="/register"
-              onClick={() => setMenuOpen(false)}
-              className="mt-1 rounded-xl bg-emerald-700 px-3 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-600"
-            >
-              Get started
-            </Link>
+            {user ? (
+              <>
+                <button
+                  onClick={() => {
+                    logout();
+                    setMenuOpen(false);
+                  }}
+                  className="rounded-xl px-3 py-2.5 text-left text-sm font-medium text-zinc-300 hover:bg-white/5"
+                >
+                  Log out
+                </button>
+                <Link
+                  href="/dashboard"
+                  onClick={() => setMenuOpen(false)}
+                  className="mt-1 rounded-xl bg-emerald-700 px-3 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-600"
+                >
+                  Go to workspace
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  onClick={() => setMenuOpen(false)}
+                  className="rounded-xl px-3 py-2.5 text-sm font-medium text-zinc-300 hover:bg-white/5"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/register"
+                  onClick={() => setMenuOpen(false)}
+                  className="mt-1 rounded-xl bg-emerald-700 px-3 py-2.5 text-center text-sm font-semibold text-white hover:bg-emerald-600"
+                >
+                  Get started
+                </Link>
+              </>
+            )}
           </nav>
         )}
       </div>
