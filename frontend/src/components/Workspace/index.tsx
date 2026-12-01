@@ -146,7 +146,7 @@ export default function Workspace({
 
   const boardTitle =
     board?.title ??
-    (section === "Overview" ? boards[0]?.title ?? "Product launch" : section);
+    (section === "Overview" ? boards[0]?.title ?? "Board" : section);
 
   return (
     <WorkspaceShell section={section} onSearch={() => setCommandOpen(true)}>

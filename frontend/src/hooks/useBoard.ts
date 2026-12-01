@@ -13,9 +13,6 @@ import {
 import { connectSocket } from "@/src/lib/socket";
 import {
   boardColumns,
-  boardMembers,
-  initialActivity,
-  initialTasks,
   type ActivityEntry,
   type BoardColumn,
   type BoardMember,
@@ -62,10 +59,10 @@ const withoutDuplicates = (items: Task[]) => {
  */
 export function useBoard(boardId?: string) {
   const [board, setBoard] = useState<Board | null>(null);
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [columns, setColumns] = useState<BoardColumn[]>(boardColumns);
-  const [members, setMembers] = useState<BoardMember[]>(boardMembers);
-  const [activity, setActivity] = useState<ActivityEntry[]>(initialActivity);
+  const [members, setMembers] = useState<BoardMember[]>([]);
+  const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [loading, setLoading] = useState(Boolean(boardId));
   const [error, setError] = useState<string | null>(null);
 

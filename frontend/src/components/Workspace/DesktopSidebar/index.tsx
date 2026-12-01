@@ -12,7 +12,6 @@ import {
   ListTodo as ListTodoIcon,
   Loader2,
   LogOut as LogOutIcon,
-  MoreHorizontal as MoreHorizontalIcon,
   Plus as PlusIcon,
 } from "lucide-react";
 import { PromptDialog } from "@/src/components/ui/PromptDialog";
@@ -132,19 +131,6 @@ export function DesktopSidebar({
           )}
         </button>
       </div>
-
-      {!collapsed && (
-        <button className="mb-7 flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-2 text-left">
-          <span className="grid size-8 place-items-center rounded-lg bg-emerald-950 font-bold text-emerald-200">
-            S
-          </span>
-          <span className="flex-1">
-            <strong className="block text-xs text-white">Studio North</strong>
-            <small className="text-[10px] text-zinc-500">Free workspace</small>
-          </span>
-          <MoreHorizontalIcon size={16} className="text-zinc-500" />
-        </button>
-      )}
 
       {collapsed ? (
         <span className="mb-2 h-px w-8 bg-white/10" />

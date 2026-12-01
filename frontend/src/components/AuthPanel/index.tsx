@@ -83,7 +83,7 @@ export function AuthPanel({ mode }: AuthPanelProps) {
                       <input
                         className="h-11 rounded-lg border border-white/10 bg-black/20 px-3 text-sm text-white outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-900/60"
                         name="name"
-                        placeholder="Alex Morgan"
+                        placeholder="Your full name"
                         autoComplete="name"
                         required
                       />

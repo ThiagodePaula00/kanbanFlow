@@ -63,7 +63,6 @@ src/users/      user entity and search for invites/assignees
 src/boards/     boards, members, columns, tasks, activities
 src/ai/         generate-tasks, breakdown, summary
 src/realtime/   Socket.IO gateway and broadcast service
-src/seed.ts     idempotent development seed
 ```
 
 Frontend highlights:
@@ -133,12 +132,6 @@ Local addresses:
 - Backend: <http://localhost:3000>
 - PostgreSQL: `localhost:5432`
 
-Populate demo data:
-
-```sh
-docker compose exec backend npm run db:seed
-```
-
 Stop the services with `Ctrl+C`, or:
 
 ```sh
@@ -158,7 +151,6 @@ docker compose up -d postgres
 cd backend
 npm install
 npm run start:dev
-npm run db:seed
 
 # frontend (new terminal, frontend/.env must exist)
 cd frontend
@@ -168,16 +160,7 @@ npm run dev
 
 The frontend runs on <http://localhost:3000> by default, which collides with the backend; run one of them on another port or use Compose, where the frontend is exposed on 3001.
 
-> If `backend/dist` was created by a Docker container it is owned by `root`, and `nest build` fails locally with `EACCES`. Remove it with `sudo rm -rf backend/dist` (or run the build and seed inside the container).
-
-### Seed credentials
-
-```text
-alex@kanbanflow.app / password123
-jamie@kanbanflow.app / password123
-sam@kanbanflow.app / password123
-taylor@kanbanflow.app / password123
-```
+> If `backend/dist` was created by a Docker container it is owned by `root`, and `nest build` fails locally with `EACCES`. Remove it with `sudo rm -rf backend/dist` (or run the build inside the container).
 
 ### Scripts
 
@@ -188,7 +171,6 @@ Backend:
 | `npm run start:dev` | Watch mode |
 | `npm run build` | Compile to `dist` |
 | `npm run start:prod` | Run the compiled API |
-| `npm run db:seed` | Build and seed demo data (idempotent) |
 | `npm run lint` | oxlint |
 | `npm test` | Vitest |
 
