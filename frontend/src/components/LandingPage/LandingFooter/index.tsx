@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Layers as LayersIcon } from "lucide-react";
 
 const footerGroups = [
   {
@@ -69,9 +68,9 @@ export default function LandingFooter() {
           <span>
             © {new Date().getFullYear()} kanbanFlow. All rights reserved.
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <LayersIcon size={14} /> Built with the PERN stack
-          </span>
+          <Link href="/privacy" className="text-zinc-500 transition hover:text-matcha">
+            Privacy policy
+          </Link>
         </div>
       </div>
     </footer>

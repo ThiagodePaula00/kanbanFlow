@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import { PanelGlow } from "@/src/components/Effects/PanelGlow";
 
-const avatars = ["AR", "MJ", "SK", "TL"];
 const ease = [0.16, 1, 0.3, 1] as const;
 const viewport = { once: true, margin: "-60px" } as const;
 
@@ -47,21 +46,6 @@ export default function FinalCTA() {
             >
               Live demo
             </Link>
-          </div>
-          <div className="mt-7 flex items-center justify-center gap-3">
-            <div className="flex -space-x-2">
-              {avatars.map((avatar) => (
-                <span
-                  key={avatar}
-                  className="grid size-8 place-items-center rounded-full border-2 border-zinc-900 bg-emerald-900 text-[9px] font-semibold text-matcha"
-                >
-                  {avatar}
-                </span>
-              ))}
-            </div>
-            <p className="text-xs text-grey-light/75">
-              Loved by <strong className="text-white">2,500+</strong> teams
-            </p>
           </div>
         </div>
       </motion.div>

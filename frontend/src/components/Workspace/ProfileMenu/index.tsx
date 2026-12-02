@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { ChevronDown, LogOut, Trash2 } from "lucide-react";
+import { ChevronDown, LogOut, Shield, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { useAuth } from "@/src/context/AuthContext";
 import { usersApi } from "@/src/lib/api";
@@ -92,6 +92,15 @@ export function ProfileMenu() {
             className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-zinc-300 transition hover:bg-rose-950/40 hover:text-rose-300"
           >
             <LogOut size={14} /> Log out
+          </button>
+          <button
+            onClick={() => {
+              setOpen(false);
+              router.push("/privacy");
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-zinc-400 transition hover:bg-white/5 hover:text-white"
+          >
+            <Shield size={14} /> Privacy policy
           </button>
           <button
             onClick={() => {
