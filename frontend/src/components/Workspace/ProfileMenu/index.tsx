@@ -16,6 +16,7 @@ export function ProfileMenu() {
   const [open, setOpen] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [password, setPassword] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -29,15 +30,28 @@ export function ProfileMenu() {
     return () => document.removeEventListener("mousedown", onClick);
   }, [open]);
 
+  function closeDeleteDialog() {
+    if (deleting) return;
+    setConfirmingDelete(false);
+    setPassword("");
+  }
+
   async function deleteAccount() {
+    if (!password) {
+      toast.error("Enter your current password to continue");
+      return;
+    }
+
     setDeleting(true);
     try {
-      await usersApi.deleteAccount();
+      await usersApi.deleteAccount(password);
       toast.success("Your account and data were deleted");
+      setPassword("");
       setConfirmingDelete(false);
       logout();
       router.push("/");
     } catch (cause) {
+      // The API re-authenticates first, so a wrong password deletes nothing.
       toast.error(
         cause instanceof Error ? cause.message : "Could not delete the account",
       );
@@ -93,14 +107,36 @@ export function ProfileMenu() {
 
       <ConfirmDialog
         open={confirmingDelete}
-        onClose={() => setConfirmingDelete(false)}
+        onClose={closeDeleteDialog}
         onConfirm={() => void deleteAccount()}
         loading={deleting}
+        confirmDisabled={password.length === 0}
         danger
         title="Delete your account?"
-        description="This permanently removes your account, the boards you own and all of their tasks. This cannot be undone."
+        description="This permanently removes your account, the boards you own and all of their tasks. This cannot be undone. Confirm your current password to continue."
         confirmLabel="Delete account"
-      />
+      >
+        <label className="block">
+          <span className="mb-1.5 block text-[10px] font-semibold tracking-wider text-zinc-500">
+            CURRENT PASSWORD
+          </span>
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            disabled={deleting}
+            onChange={(event) => setPassword(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && password) {
+                event.preventDefault();
+                void deleteAccount();
+              }
+            }}
+            placeholder="Your current password"
+            className="h-10 w-full rounded-lg border border-white/10 bg-zinc-900/70 px-3 text-sm text-white outline-none transition placeholder:text-zinc-500 focus:border-emerald-700/60"
+          />
+        </label>
+      </ConfirmDialog>
     </div>
   );
 }

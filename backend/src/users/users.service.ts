@@ -1,8 +1,16 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ILike, Repository } from 'typeorm';
+import { compare } from 'bcryptjs';
+import { Repository } from 'typeorm';
 import { initialsOf } from '../common/mappers.js';
 import { User } from './user.entity.js';
+
+/** Escapes LIKE wildcards so a search term cannot broaden the query. */
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, '\\$&');
 
 @Injectable()
 export class UsersService {
@@ -38,16 +46,34 @@ export class UsersService {
    * Used by the invite and assignee pickers. Names, avatars, and initials are
    * enough to identify someone; email addresses are intentionally not exposed
    * because any authenticated user can call this endpoint.
+   *
+   * Results are limited to people who already share a board with the caller.
+   * Without that scope the endpoint works as a directory: anyone could probe
+   * names and e-mail addresses across the whole installation.
    */
   async search(term: string, currentUserId: string) {
     const query = term.trim();
     if (query.length < 2) return [];
 
-    const results = await this.users.find({
-      where: [{ name: ILike(`%${query}%`) }, { email: ILike(`%${query}%`) }],
-      take: 10,
-      order: { name: 'ASC' },
-    });
+    const results = await this.users
+      .createQueryBuilder('user')
+      .where(
+        '(LOWER(user.name) LIKE LOWER(:term) OR LOWER(user.email) LIKE LOWER(:term))',
+        { term: `%${escapeLike(query)}%` },
+      )
+      .andWhere(
+        `EXISTS (
+          SELECT 1
+            FROM board_members AS mine
+            JOIN board_members AS shared ON shared.board_id = mine.board_id
+           WHERE mine.user_id = :currentUserId
+             AND shared.user_id = user.id
+        )`,
+        { currentUserId },
+      )
+      .orderBy('user.name', 'ASC')
+      .take(10)
+      .getMany();
 
     return results
       .filter((user) => user.id !== currentUserId)
@@ -65,12 +91,34 @@ export class UsersService {
     return user;
   }
 
+  /** Loads the bcrypt hash that is excluded from default selects. */
+  private async findWithPassword(id: string) {
+    return this.users
+      .createQueryBuilder('user')
+      .addSelect('user.password')
+      .where('user.id = :id', { id })
+      .getOne();
+  }
+
+  /** True when the password matches the stored bcrypt hash. */
+  async verifyPassword(id: string, password: string) {
+    const user = await this.findWithPassword(id);
+    if (!user) throw new NotFoundException('User not found');
+    return compare(password, user.password);
+  }
+
   /**
    * Deletes the account and everything that belongs to it. Boards the user
    * owns cascade to their columns, tasks and activity; memberships and
    * invitations cascade too, and tasks assigned to them become unassigned.
+   *
+   * The current password is verified first so a leaked or shared token alone is
+   * not enough to destroy the account. A rejected attempt deletes nothing.
    */
-  async remove(id: string) {
+  async remove(id: string, password: string) {
+    const valid = await this.verifyPassword(id, password);
+    if (!valid) throw new UnauthorizedException('Current password is incorrect');
+
     const result = await this.users.delete({ id });
     if (!result.affected) throw new NotFoundException('User not found');
   }

@@ -144,7 +144,9 @@ export const invitationsApi = {
 export const usersApi = {
   search: (q: string) =>
     request<User[]>(`/users/search?q=${encodeURIComponent(q)}`),
-  deleteAccount: () => request<void>("/users/me", json("DELETE")),
+  /** Requires the current password: the API re-authenticates before deleting. */
+  deleteAccount: (password: string) =>
+    request<void>("/users/me", json("DELETE", { password })),
 };
 
 export type User = {
