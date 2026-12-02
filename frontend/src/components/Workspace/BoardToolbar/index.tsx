@@ -37,6 +37,7 @@ export function BoardToolbar({
           value={filter}
         >
           <option>All tasks</option>
+          <option>Urgent</option>
           <option>High</option>
           <option>Medium</option>
           <option>Low</option>
