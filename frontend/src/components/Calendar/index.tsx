@@ -139,7 +139,7 @@ export function CalendarView() {
       </div>
 
       <section className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-zinc-900/70">
-        <div className="grid grid-cols-7 border-b border-white/10 bg-white/[0.02]">
+        <div className="grid grid-cols-7 border-b border-white/10 bg-white/2">
           {WEEKDAYS.map((day) => (
             <div
               key={day}
@@ -175,7 +175,7 @@ export function CalendarView() {
                 <div
                   key={key}
                   className={cn(
-                    "min-h-24 border-b border-r border-white/8 p-1.5 last:border-r-0 [&:nth-child(7n)]:border-r-0 sm:min-h-28 sm:p-2",
+                    "min-h-24 border-b border-r border-white/8 p-1.5 last:border-r-0 nth-[7n]:border-r-0 sm:min-h-28 sm:p-2",
                     !inMonth && "bg-black/20",
                   )}
                 >

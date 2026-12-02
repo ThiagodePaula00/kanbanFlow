@@ -92,7 +92,7 @@ export function Column({
   return (
     <section
       className={cn(
-        "flex h-full w-[300px] shrink-0 flex-col rounded-xl border border-white/8 bg-white/[0.025] p-2.5 transition-colors",
+        "flex h-full w-75 shrink-0 flex-col rounded-xl border border-white/8 bg-white/2.5 p-2.5 transition-colors",
         isOver && "border-emerald-600/50 bg-emerald-950/20",
         isDragging && "z-10 opacity-60",
       )}
@@ -208,7 +208,7 @@ export function Column({
 
         <button
           onClick={() => onAddTask(column.name)}
-          className="flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-white/10 bg-white/[0.02] py-2.5 text-[11px] font-medium text-zinc-500 transition hover:border-emerald-800 hover:bg-emerald-950/20 hover:text-emerald-200"
+          className="flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-white/10 bg-white/2 py-2.5 text-[11px] font-medium text-zinc-500 transition hover:border-emerald-800 hover:bg-emerald-950/20 hover:text-emerald-200"
         >
           <Plus className="size-3.5" /> Add task
         </button>

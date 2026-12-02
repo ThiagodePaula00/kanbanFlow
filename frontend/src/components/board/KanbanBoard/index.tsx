@@ -149,7 +149,7 @@ export function KanbanBoard({
 
         <button
           onClick={onAddColumn}
-          className="flex h-11 w-[240px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/10 text-xs font-medium text-zinc-500 transition hover:border-emerald-700/50 hover:bg-white/[0.03] hover:text-emerald-200"
+          className="flex h-11 w-60 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/10 text-xs font-medium text-zinc-500 transition hover:border-emerald-700/50 hover:bg-white/3 hover:text-emerald-200"
         >
           <Plus className="size-4" /> Add column
         </button>
@@ -157,7 +157,7 @@ export function KanbanBoard({
 
       <DragOverlay>
         {activeTask ? (
-          <div className="w-[284px]">
+          <div className="w-71">
             <TaskCard task={activeTask} overlay />
           </div>
         ) : null}

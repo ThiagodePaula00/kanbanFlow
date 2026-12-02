@@ -113,7 +113,7 @@ export function MyTasksView() {
               <Link
                 key={`${task.boardId ?? "board"}-${task.id}`}
                 href={task.boardId ? `/board/${task.boardId}` : "#"}
-                className="flex flex-col gap-3 px-4 py-4 transition hover:bg-white/[0.03] sm:flex-row sm:items-center"
+                className="flex flex-col gap-3 px-4 py-4 transition hover:bg-white/3 sm:flex-row sm:items-center"
               >
                 <span
                   className="mt-1 size-2 shrink-0 rounded-full sm:mt-0"

@@ -8,7 +8,7 @@ export function BoardPresence({ users }: { users: BoardPresenceUser[] }) {
   return (
     <section
       aria-label="People currently on this board"
-      className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2"
+      className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-white/10 bg-white/2 px-3 py-2"
     >
       <div className="flex items-center gap-2">
         <span
@@ -30,7 +30,7 @@ export function BoardPresence({ users }: { users: BoardPresenceUser[] }) {
           {users.map((user) => (
             <li
               key={user.userId}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1 pr-2.5 text-xs text-zinc-300"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/4 py-1 pl-1 pr-2.5 text-xs text-zinc-300"
             >
               <span
                 aria-hidden="true"
