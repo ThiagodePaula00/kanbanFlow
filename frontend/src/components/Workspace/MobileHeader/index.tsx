@@ -15,7 +15,7 @@ const links = [
 export function MobileHeader({ title }: { title: string }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
 
   async function signOut() {
     setOpen(false);
@@ -57,9 +57,15 @@ export function MobileHeader({ title }: { title: string }) {
               {label}
             </Link>
           ))}
+          <div className="mt-1 border-t border-white/10 px-3 pb-1 pt-2.5">
+            <p className="truncate text-sm font-semibold text-white">
+              {user?.name}
+            </p>
+            <p className="truncate text-[11px] text-zinc-500">{user?.email}</p>
+          </div>
           <button
             onClick={() => void signOut()}
-            className="mt-1 flex items-center gap-2 border-t border-white/10 px-3 py-2.5 text-left text-sm text-zinc-300 hover:bg-rose-950/40 hover:text-rose-300"
+            className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-zinc-300 hover:bg-rose-950/40 hover:text-rose-300"
           >
             <LogOutIcon size={15} /> Log out
           </button>
