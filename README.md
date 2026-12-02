@@ -12,7 +12,7 @@ The board view: four default columns, priority badges, due dates, per-board stat
 
 The workspace overview: board and task counters, per-board analytics, owned vs shared composition, and the "jump back in" list.
 
-![kanbanFlow dashboard](docs/dashboard.png)
+![kanbanFlow workspace](docs/workspace.png)
 
 ## Features
 
