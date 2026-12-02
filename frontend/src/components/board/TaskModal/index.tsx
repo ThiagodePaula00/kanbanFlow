@@ -1,17 +1,13 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { GitBranch, Loader2, Trash2 } from "lucide-react";
 import { Modal } from "@/src/components/ui/Modal";
 import { Button } from "@/src/components/ui/Button";
 import { Input, Textarea } from "@/src/components/ui/Input";
 import { Select } from "@/src/components/ui/Select";
 import { PRIORITIES } from "@/src/lib/utils";
-import type {
-  BoardColumn,
-  BoardMember,
-  Task,
-} from "@/src/utils/task-types";
+import type { BoardColumn, BoardMember, Task } from "@/src/utils/task-types";
 
 type TaskModalProps = {
   open: boolean;
@@ -24,6 +20,15 @@ type TaskModalProps = {
   onUpdate: (id: Task["id"], data: Partial<Task>) => Promise<unknown>;
   onDelete: (id: Task["id"]) => Promise<unknown>;
   onBreakdown: (task: Task) => Promise<unknown>;
+};
+
+type TaskForm = {
+  title: string;
+  description: string;
+  priority: string;
+  due: string;
+  owner: string;
+  column: string;
 };
 
 export function TaskModal({
@@ -39,43 +44,29 @@ export function TaskModal({
   onBreakdown,
 }: TaskModalProps) {
   const isEdit = Boolean(task);
-  const [form, setForm] = useState({
-    title: "",
-    description: "",
-    priority: "Medium",
-    due: "",
-    owner: members[0]?.name ?? "",
-    column: defaultColumn,
-  });
+  const [form, setForm] = useState<TaskForm>(() => ({
+    title: task?.title ?? "",
+    description: task?.description ?? "",
+    priority: task?.priority ?? "Medium",
+    due: task?.due ?? "",
+    owner: task
+      ? task.assigneeId === null
+        ? ""
+        : task.owner
+      : (members[0]?.name ?? ""),
+    column: task?.column ?? (defaultColumn || columns[0]?.name || "To do"),
+  }));
   const [saving, setSaving] = useState(false);
   const [breakingDown, setBreakingDown] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    if (task) {
-      setForm({
-        title: task.title,
-        description: task.description ?? "",
-        priority: task.priority,
-        due: task.due ?? "",
-        owner: task.assigneeId === null ? "" : task.owner,
-        column: task.column,
-      });
-    } else {
-      setForm({
-        title: "",
-        description: "",
-        priority: "Medium",
-        due: "",
-        owner: members[0]?.name ?? "",
-        column: defaultColumn || columns[0]?.name || "To do",
-      });
-    }
-  }, [open, task, defaultColumn, columns, members]);
-
-  const set = (key: keyof typeof form) => (
-    event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
-  ) => setForm((current) => ({ ...current, [key]: event.target.value }));
+  const set =
+    (key: keyof typeof form) =>
+    (
+      event: React.ChangeEvent<
+        HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+      >,
+    ) =>
+      setForm((current) => ({ ...current, [key]: event.target.value }));
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -106,7 +97,11 @@ export function TaskModal({
       open={open}
       onClose={onClose}
       title={isEdit ? "Edit task" : "New task"}
-      description={isEdit ? "Update the details for this task." : "Add a task to your board."}
+      description={
+        isEdit
+          ? "Update the details for this task."
+          : "Add a task to your board."
+      }
       size="md"
     >
       <form onSubmit={submit} className="space-y-4">

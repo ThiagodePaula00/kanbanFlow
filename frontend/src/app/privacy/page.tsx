@@ -28,7 +28,7 @@ const sections = [
     title: "What we never do",
     body: [
       "We do not sell, rent or trade your data. We do not share it with advertisers, data brokers or analytics providers.",
-      "We do not use tracking cookies, fingerprinting or cross-site pixels. The only thing stored in your browser is the session token that keeps you signed in.",
+      "We do not use tracking cookies, fingerprinting or cross-site pixels. Session tokens are held in httpOnly cookies and are not readable by page scripts.",
       "We do not train AI models on your content, and no one reads your boards by hand. Access to the database is limited to operating the service.",
     ],
   },
@@ -43,7 +43,7 @@ const sections = [
   {
     title: "How we protect it",
     body: [
-      "Passwords are hashed with bcrypt, never stored in plain text. Sessions use signed JSON Web Tokens that expire after seven days.",
+      "Passwords are hashed with bcrypt, never stored in plain text. The access token expires after 15 minutes; the refresh token expires after seven days and is rotated when renewed.",
       "Every request is authenticated and scoped: you can only read or change boards you are a member of. Deleting an account requires your current password, so a stolen session alone cannot destroy your data.",
       "Sign-in, registration and account deletion are rate limited to slow down password guessing, and the API sends the standard hardening headers (content security policy, no-sniff, frame protection). In a production deployment the API is served over HTTPS.",
     ],
@@ -51,7 +51,7 @@ const sections = [
   {
     title: "Your session",
     body: [
-      "After you sign in, the session token is kept in your browser's local storage so a page reload does not sign you out. It contains your user id, name and e-mail, is sent only to this API, and disappears when you log out or clear site data.",
+      "After you sign in, the access and refresh tokens are stored in httpOnly cookies. Your browser sends them with requests to the API, but page scripts cannot read them. The refresh token is rotated on renewal and expires after seven days; logging out clears the cookies.",
     ],
   },
   {

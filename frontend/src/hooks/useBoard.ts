@@ -20,6 +20,13 @@ import {
 
 let localId = Date.now();
 
+type PresenceUser = {
+  userId: string;
+  name: string;
+  initials: string;
+  email: string;
+};
+
 const nextId = () => `local-${localId++}`;
 const now = () => new Date().toISOString();
 
@@ -62,6 +69,10 @@ export function useBoard(boardId?: string) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [columns, setColumns] = useState<BoardColumn[]>(boardColumns);
   const [members, setMembers] = useState<BoardMember[]>([]);
+  const [presence, setPresence] = useState<{
+    boardId: string;
+    users: PresenceUser[];
+  }>({ boardId: "", users: [] });
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [loading, setLoading] = useState(Boolean(boardId));
   const [error, setError] = useState<string | null>(null);
@@ -127,7 +138,25 @@ export function useBoard(boardId?: string) {
     if (!boardId) return;
 
     const socket = connectSocket();
-    socket.emit("board:join", boardId);
+
+    const joinBoard = () => socket.emit("board:join", boardId);
+    const syncPresence = (users: PresenceUser[]) =>
+      setPresence({ boardId, users });
+    const addPresentUser = (user: PresenceUser) =>
+      setPresence((current) => {
+        const users = current.boardId === boardId ? current.users : [];
+        return users.some((present) => present.userId === user.userId)
+          ? current
+          : { boardId, users: [...users, user] };
+      });
+    const removePresentUser = ({ userId }: { userId: string }) =>
+      setPresence((current) => ({
+        boardId,
+        users: (current.boardId === boardId ? current.users : []).filter(
+          (user) => user.userId !== userId,
+        ),
+      }));
+    const clearPresence = () => setPresence({ boardId, users: [] });
 
     const upsert = (task: Task) =>
       setTasks((current) => {
@@ -141,6 +170,12 @@ export function useBoard(boardId?: string) {
       });
     const remove = ({ id }: { id: Task["id"] }) =>
       setTasks((current) => current.filter((task) => task.id !== id));
+    const reorder = (ordered: Task[]) => {
+      const byId = new Map(ordered.map((task) => [String(task.id), task]));
+      setTasks((current) =>
+        current.map((task) => byId.get(String(task.id)) ?? task),
+      );
+    };
     const onActivity = (entry: ActivityEntry) => {
       // Guard against events for another board leaking into this feed.
       if (entry.boardId && entry.boardId !== boardId) return;
@@ -150,22 +185,35 @@ export function useBoard(boardId?: string) {
     socket.on("task:created", upsert);
     socket.on("task:updated", upsert);
     socket.on("task:moved", upsert);
+    socket.on("tasks:reordered", reorder);
     socket.on("task:deleted", remove);
+    socket.on("presence:sync", syncPresence);
+    socket.on("presence:join", addPresentUser);
+    socket.on("presence:leave", removePresentUser);
+    socket.on("disconnect", clearPresence);
     socket.on("activity:created", onActivity);
     socket.on("column:created", refresh);
     socket.on("column:updated", refresh);
     socket.on("column:deleted", refresh);
+    socket.on("connect", joinBoard);
+    if (socket.connected) joinBoard();
 
     return () => {
-      socket.emit("board:leave", boardId);
+      if (socket.connected) socket.emit("board:leave", boardId);
       socket.off("task:created", upsert);
       socket.off("task:updated", upsert);
       socket.off("task:moved", upsert);
+      socket.off("tasks:reordered", reorder);
       socket.off("task:deleted", remove);
+      socket.off("presence:sync", syncPresence);
+      socket.off("presence:join", addPresentUser);
+      socket.off("presence:leave", removePresentUser);
+      socket.off("disconnect", clearPresence);
       socket.off("activity:created", onActivity);
       socket.off("column:created", refresh);
       socket.off("column:updated", refresh);
       socket.off("column:deleted", refresh);
+      socket.off("connect", joinBoard);
     };
   }, [boardId, refresh]);
 
@@ -279,20 +327,50 @@ export function useBoard(boardId?: string) {
   );
 
   const moveTask = useCallback(
-    async (taskId: Task["id"], column: string) => {
+    async (taskId: Task["id"], column: string, index: number) => {
       const previous = tasks.find((task) => task.id === taskId);
-      if (!previous || previous.column === column) return;
+      if (!previous) return;
 
+      const currentTarget = tasks
+        .filter((task) => task.column === column && task.id !== taskId)
+        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+      const sourceIndex =
+        previous.column === column
+          ? tasks
+              .filter((task) => task.column === column)
+              .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+              .findIndex((task) => task.id === taskId)
+          : -1;
+      const targetIndex = Math.max(0, Math.min(index, currentTarget.length));
+      if (previous.column === column && sourceIndex === targetIndex) return;
+
+      const reordered = [...currentTarget];
+      reordered.splice(targetIndex, 0, previous);
       const columnId = columns.find((item) => item.name === column)?.id;
+      const positions = new Map(
+        reordered.map((task, position) => [
+          task.id,
+          {
+            ...task,
+            column,
+            columnId,
+            position: (position + 1) * 1000,
+          },
+        ]),
+      );
       setTasks((current) =>
-        current.map((task) => (task.id === taskId ? { ...task, column, columnId } : task)),
+        current.map((task) => positions.get(task.id) ?? task),
       );
       log(`You moved “${previous.title}” to ${column}`);
 
       if (!boardId) return;
 
       try {
-        const saved = await taskApi.move(boardId, taskId, { column, columnId });
+        const saved = await taskApi.move(boardId, taskId, {
+          column,
+          columnId,
+          index: targetIndex,
+        });
         setTasks((current) =>
           current.map((task) => (task.id === taskId ? saved : task)),
         );
@@ -390,11 +468,41 @@ export function useBoard(boardId?: string) {
     [boardId, columns, log],
   );
 
+  const moveColumn = useCallback(
+    async (columnId: string, index: number) => {
+      const ordered = [...columns].sort(
+        (a, b) => (a.position ?? 0) - (b.position ?? 0),
+      );
+      const fromIndex = ordered.findIndex((column) => column.id === columnId);
+      if (fromIndex === -1) return;
+      const [moving] = ordered.splice(fromIndex, 1);
+      const targetIndex = Math.max(0, Math.min(index, ordered.length));
+      if (fromIndex === targetIndex) return;
+      ordered.splice(targetIndex, 0, moving);
+
+      const positioned = ordered.map((column, position) => ({
+        ...column,
+        position: (position + 1) * 1000,
+      }));
+      setColumns(positioned);
+
+      if (!boardId || moving.id.startsWith("local-")) return;
+      try {
+        const saved = await columnApi.move(boardId, columnId, targetIndex);
+        setColumns(saved.map(toColumn));
+      } catch {
+        toast.error("Column order kept in this session only");
+      }
+    },
+    [boardId, columns],
+  );
+
   return {
     board,
     tasks,
     columns,
     members,
+    presentUsers: presence.boardId === boardId ? presence.users : [],
     activity,
     loading,
     error,
@@ -406,5 +514,6 @@ export function useBoard(boardId?: string) {
     addColumn,
     renameColumn,
     deleteColumn,
+    moveColumn,
   };
 }

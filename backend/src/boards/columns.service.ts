@@ -148,6 +148,50 @@ export class ColumnsService {
     return view;
   }
 
+  async move(boardId: string, columnId: string, index: number, actor: User) {
+    const moved = await this.columns.manager.transaction(async (manager) => {
+      const ordered = await manager.find(BoardColumn, {
+        where: { boardId },
+        order: { position: 'ASC' },
+      });
+      const fromIndex = ordered.findIndex((column) => column.id === columnId);
+      if (fromIndex === -1) throw new NotFoundException('Column not found');
+      const [column] = ordered.splice(fromIndex, 1);
+      const targetIndex = Math.max(0, Math.min(index, ordered.length));
+      ordered.splice(targetIndex, 0, column);
+      if (fromIndex === targetIndex) return null;
+
+      ordered.forEach((item, position) => {
+        item.position = (position + 1) * 1000;
+      });
+      return manager.save(BoardColumn, ordered);
+    });
+
+    if (!moved) {
+      return this.columns
+        .find({
+          where: { boardId },
+          order: { position: 'ASC' },
+        })
+        .then((columns) => columns.map(toColumnView));
+    }
+
+    await touchBoard(this.boards, boardId);
+    await this.activities.log({
+      boardId,
+      userId: actor.id,
+      action: 'column.reordered',
+      message: `${actor.name} reordered the columns`,
+      metadata: { columnId },
+    });
+
+    const views = moved.map(toColumnView);
+    const updatedColumn = views.find((view) => view.id === columnId);
+    if (!updatedColumn) throw new NotFoundException('Column not found');
+    this.realtime.emit(boardId, 'column:updated', updatedColumn);
+    return views;
+  }
+
   async remove(boardId: string, columnId: string, actor: User) {
     const column = await this.columns.findOne({
       where: { id: columnId, boardId },

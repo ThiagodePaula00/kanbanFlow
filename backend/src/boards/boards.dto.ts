@@ -221,12 +221,22 @@ export class MoveTaskDto {
   @Min(0)
   position?: number;
 
+  /** Zero-based insertion index in the target column. */
   @IsOptional()
   @Transform(toNumber)
   @IsInt()
   @Min(0)
   @Max(10_000_000)
   index?: number;
+}
+
+export class MoveColumnDto {
+  /** Zero-based insertion index in the board. */
+  @Transform(toNumber)
+  @IsInt()
+  @Min(0)
+  @Max(10_000_000)
+  index: number;
 }
 
 export class TaskQueryDto {

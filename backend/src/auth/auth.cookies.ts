@@ -6,8 +6,8 @@ export const REFRESH_TOKEN_COOKIE = 'kf_refresh';
 
 /** Short-lived access token, in seconds (15 minutes). */
 export const ACCESS_TOKEN_TTL = 15 * 60;
-/** Rolling refresh token, in seconds (30 days), so users stay signed in. */
-export const REFRESH_TOKEN_TTL = 30 * 24 * 60 * 60;
+/** Rolling refresh token, in seconds (7 days). */
+export const REFRESH_TOKEN_TTL = 7 * 24 * 60 * 60;
 
 const isProduction = () => process.env.NODE_ENV === 'production';
 

@@ -43,8 +43,29 @@ export function BoardsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (authLoading || !user) return;
-    void refresh();
-  }, [authLoading, user, refresh]);
+    let active = true;
+
+    boardApi
+      .list()
+      .then((result) => {
+        if (!active) return;
+        setBoards(result);
+        setError(null);
+      })
+      .catch((cause) => {
+        if (!active) return;
+        setError(
+          cause instanceof Error ? cause.message : "Could not load boards",
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [authLoading, user]);
 
   const create = useCallback(
     async (data: { title: string; description?: string }) => {

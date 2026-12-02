@@ -4,9 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import {
   SortableContext,
+  useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import {
+  GripVertical,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -47,9 +50,21 @@ export function Column({
   onRename,
   onDelete,
 }: ColumnProps) {
+  const {
+    attributes,
+    listeners,
+    setActivatorNodeRef,
+    setNodeRef: setSortableNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: `column-${column.id}`,
+    data: { type: "column", column },
+  });
   const { setNodeRef, isOver } = useDroppable({
     id: column.name,
-    data: { type: "column", column },
+    data: { type: "columnDrop", column },
   });
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -57,7 +72,6 @@ export function Column({
   const [title, setTitle] = useState(column.name);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => setTitle(column.name), [column.name]);
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
@@ -80,10 +94,27 @@ export function Column({
       className={cn(
         "flex h-full w-[300px] shrink-0 flex-col rounded-xl border border-white/8 bg-white/[0.025] p-2.5 transition-colors",
         isOver && "border-emerald-600/50 bg-emerald-950/20",
+        isDragging && "z-10 opacity-60",
       )}
+      ref={setSortableNodeRef}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition,
+      }}
     >
       <header className="mb-2 flex items-center gap-2 px-1.5 pt-1">
-        <i className={cn("size-2 rounded-full", accents[index % accents.length])} />
+        <button
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={`Move ${column.name} column`}
+          className="cursor-grab rounded text-zinc-600 hover:text-zinc-300 active:cursor-grabbing"
+        >
+          <GripVertical className="size-3.5" />
+        </button>
+        <i
+          className={cn("size-2 rounded-full", accents[index % accents.length])}
+        />
         {editing ? (
           <input
             autoFocus
@@ -96,7 +127,10 @@ export function Column({
         ) : (
           <h3
             className="cursor-text text-xs font-semibold text-zinc-200"
-            onDoubleClick={() => setEditing(true)}
+            onDoubleClick={() => {
+              setTitle(column.name);
+              setEditing(true);
+            }}
           >
             {column.name}
           </h3>
@@ -136,6 +170,7 @@ export function Column({
                   icon={Pencil}
                   onClick={() => {
                     setMenuOpen(false);
+                    setTitle(column.name);
                     setEditing(true);
                   }}
                 >

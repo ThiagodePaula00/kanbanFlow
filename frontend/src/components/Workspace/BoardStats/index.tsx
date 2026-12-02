@@ -6,8 +6,12 @@ import {
 import type { Task } from "@/src/utils/task-types";
 
 export function BoardStats({ tasks }: { tasks: Task[] }) {
-  const inProgress = tasks.filter((task) => task.column === "In progress").length;
-  const completed = tasks.filter((task) => task.column === "Done").length;
+  const inProgress = tasks.filter(
+    (task) => task.column.trim().toLowerCase() === "in progress",
+  ).length;
+  const completed = tasks.filter(
+    (task) => task.column.trim().toLowerCase() === "done",
+  ).length;
   const progress = tasks.length
     ? Math.round((completed / tasks.length) * 100)
     : 0;
@@ -35,7 +39,9 @@ export function BoardStats({ tasks }: { tasks: Task[] }) {
     <section className="mt-5 flex flex-wrap items-center gap-6 rounded-xl border border-white/10 bg-zinc-900/70 p-4 sm:gap-10">
       {stats.map(({ label, value, icon: Icon, color }) => (
         <div key={label} className="flex items-center gap-2.5">
-          <span className={`grid size-8 place-items-center rounded-lg ${color}`}>
+          <span
+            className={`grid size-8 place-items-center rounded-lg ${color}`}
+          >
             <Icon size={15} />
           </span>
           <span>

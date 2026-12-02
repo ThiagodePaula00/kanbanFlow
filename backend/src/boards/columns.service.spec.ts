@@ -13,7 +13,26 @@ const column = (): BoardColumn =>
 
 const buildService = () => {
   let current = column();
+  const secondColumn = column();
+  secondColumn.id = 'column-2';
+  secondColumn.title = 'In Progress';
+  secondColumn.position = 2000;
+  const columnRows = [current, secondColumn];
+  const manager = {
+    find: vi.fn(async () => columnRows),
+    save: vi.fn(async (_entity: unknown, values: BoardColumn[]) => {
+      values.forEach((value, index) => {
+        columnRows[index] = value;
+        if (value.id === current.id) current = value;
+      });
+      return values;
+    }),
+    transaction: vi.fn(async (callback: (manager: typeof manager) => unknown) =>
+      callback(manager),
+    ),
+  };
   const columns = {
+    manager,
     findOne: vi.fn(async () => current),
     create: vi.fn((value: Partial<BoardColumn>) => value as BoardColumn),
     save: vi.fn(async (value: BoardColumn) => {
@@ -38,12 +57,29 @@ const buildService = () => {
     boards as never,
   );
 
-  return { service, columns, activities, boards };
+  return { service, columns, activities, realtime, boards, columnRows };
 };
 
 const actor = { id: 'user-1', name: 'Actor' } as never;
 
 describe('ColumnsService board timestamps', () => {
+  it('reorders columns and renumbers their positions', async () => {
+    const context = buildService();
+
+    await context.service.move('board-1', 'column-2', 0, actor);
+
+    expect(context.columnRows.map((item) => [item.id, item.position])).toEqual([
+      ['column-2', 1000],
+      ['column-1', 2000],
+    ]);
+    expect(context.boards.update).toHaveBeenCalled();
+    expect(context.realtime.emit).toHaveBeenCalledWith(
+      'board-1',
+      'column:updated',
+      expect.objectContaining({ id: 'column-2', position: 1000 }),
+    );
+  });
+
   it('bumps the board when a column is created', async () => {
     const context = buildService();
 

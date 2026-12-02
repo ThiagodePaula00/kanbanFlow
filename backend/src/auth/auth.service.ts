@@ -15,9 +15,11 @@ import type { LoginDto, RegisterDto } from './auth.dto.js';
 /** PostgreSQL unique-constraint violation (duplicate email). */
 const isUniqueViolation = (error: unknown) => {
   if (!(error instanceof QueryFailedError)) return false;
-  const driverError = (error as QueryFailedError & {
-    driverError?: { code?: string };
-  }).driverError;
+  const driverError = (
+    error as QueryFailedError & {
+      driverError?: { code?: string };
+    }
+  ).driverError;
   return driverError?.code === '23505';
 };
 
@@ -72,9 +74,7 @@ export class AuthService {
 
   async login(dto: LoginDto) {
     const user = await this.users.findByEmail(dto.email, true);
-    const valid = user
-      ? await compare(dto.password, user.password)
-      : false;
+    const valid = user ? await compare(dto.password, user.password) : false;
 
     if (!user || !valid) {
       throw new UnauthorizedException('Invalid email or password');
@@ -84,7 +84,7 @@ export class AuthService {
   }
 
   /**
-   * Exchanges a valid refresh token for a new pair. Rotation keeps the 30-day
+   * Exchanges a valid refresh token for a new pair. Rotation keeps the 7-day
    * window sliding, so an active user is never asked to sign in again, while a
    * stolen access token expires in minutes.
    */

@@ -8,12 +8,14 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
-import {
-  CurrentUser,
-} from '../common/current-user.decorator.js';
+import { CurrentUser } from '../common/current-user.decorator.js';
 import type { User } from '../users/user.entity.js';
 import { BoardAccessGuard } from './board-access.guard.js';
-import { CreateColumnDto, UpdateColumnDto } from './boards.dto.js';
+import {
+  CreateColumnDto,
+  MoveColumnDto,
+  UpdateColumnDto,
+} from './boards.dto.js';
 import { ColumnsService } from './columns.service.js';
 
 @Controller('boards/:boardId/columns')
@@ -28,6 +30,16 @@ export class ColumnsController {
     @CurrentUser() user: User,
   ) {
     return this.columns.create(boardId, dto, user);
+  }
+
+  @Patch(':columnId/move')
+  move(
+    @Param('boardId') boardId: string,
+    @Param('columnId') columnId: string,
+    @Body() dto: MoveColumnDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.columns.move(boardId, columnId, dto.index, user);
   }
 
   @Patch(':columnId')

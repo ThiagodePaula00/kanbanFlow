@@ -21,8 +21,37 @@ const task = (): Task =>
 
 const buildService = (memberships: { userId: string }[] = []) => {
   let current = task();
+  const secondTask = task();
+  secondTask.id = 'task-2';
+  secondTask.title = 'Review it';
+  secondTask.position = 2000;
+  const taskRows = [current, secondTask];
+  const manager = {
+    find: vi.fn(
+      async (_entity: unknown, options: { where: { columnId: string } }) =>
+        taskRows.filter((item) => item.columnId === options.where.columnId),
+    ),
+    save: vi.fn(async (_entity: unknown, values: Task[]) => {
+      for (const value of values) {
+        const index = taskRows.findIndex((item) => item.id === value.id);
+        if (index >= 0) taskRows[index] = value;
+        if (value.id === current.id) current = value;
+      }
+      return values;
+    }),
+    transaction: vi.fn(async (callback: (manager: typeof manager) => unknown) =>
+      callback(manager),
+    ),
+  };
   const tasks = {
-    findOne: vi.fn(async () => current),
+    manager,
+    find: vi.fn(async ({ where }: { where: { columnId: string } }) =>
+      taskRows.filter((item) => item.columnId === where.columnId),
+    ),
+    findOne: vi.fn(
+      async ({ where }: { where: { id: string } }) =>
+        taskRows.find((item) => item.id === where.id) ?? current,
+    ),
     create: vi.fn((value: Partial<Task>) => value as Task),
     save: vi.fn(async (value: Task) => {
       current = value;
@@ -62,7 +91,16 @@ const buildService = (memberships: { userId: string }[] = []) => {
     boards as never,
   );
 
-  return { service, tasks, members, columns, activities, boards };
+  return {
+    service,
+    tasks,
+    members,
+    columns,
+    activities,
+    realtime,
+    boards,
+    taskRows,
+  };
 };
 
 const actor = { id: 'user-1', name: 'Actor' } as never;
@@ -130,6 +168,36 @@ describe('TasksService.update assignee validation', () => {
 });
 
 describe('TasksService columns and board timestamps', () => {
+  it('reorders tasks by index and persists spaced positions', async () => {
+    const context = buildService([]);
+
+    await context.service.move(
+      'board-1',
+      'task-1',
+      { columnId: 'column-1', index: 1 },
+      actor,
+    );
+
+    expect(context.taskRows.map((item) => [item.id, item.position])).toEqual([
+      ['task-1', 2000],
+      ['task-2', 1000],
+    ]);
+    expect(context.tasks.manager.save).toHaveBeenCalled();
+    expect(context.realtime.emit).toHaveBeenCalledWith(
+      'board-1',
+      'task:moved',
+      expect.objectContaining({ id: 'task-1', position: 2000 }),
+    );
+    expect(context.realtime.emit).toHaveBeenCalledWith(
+      'board-1',
+      'tasks:reordered',
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'task-2', position: 1000 }),
+        expect.objectContaining({ id: 'task-1', position: 2000 }),
+      ]),
+    );
+  });
+
   it('rejects a task created with an unknown column', async () => {
     const context = buildService([]);
     context.columns.require.mockRejectedValueOnce(

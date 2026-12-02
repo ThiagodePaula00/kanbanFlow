@@ -5,8 +5,12 @@ import { AppModule, ObserveInstrument } from './app.module.js';
 import { corsOptions } from './common/cors.js';
 
 async function bootstrap() {
+  const instrument =
+    process.env.OBSERVE_APP_KEY && process.env.OBSERVE_APP_SECRET
+      ? { instrument: ObserveInstrument }
+      : {};
   const app = await NestFactory.create(AppModule, {
-    instrument: ObserveInstrument,
+    ...instrument,
   });
 
   app.useGlobalPipes(

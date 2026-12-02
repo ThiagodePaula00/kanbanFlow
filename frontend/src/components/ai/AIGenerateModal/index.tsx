@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Check, Loader2, Sparkles } from "lucide-react";
 import { Modal } from "@/src/components/ui/Modal";
 import { Button } from "@/src/components/ui/Button";
@@ -77,15 +77,6 @@ export function AIGenerateModal({
   const [usedFallback, setUsedFallback] = useState(false);
   const [suggestions, setSuggestions] = useState<AiSuggestion[] | null>(null);
 
-  useEffect(() => {
-    if (open) {
-      setGoal("");
-      setSuggestions(null);
-      setUsedFallback(false);
-      setColumn(defaultColumn || columns[0]?.name || "To do");
-    }
-  }, [open, defaultColumn, columns]);
-
   const generate = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!goal.trim()) return;
@@ -147,11 +138,7 @@ export function AIGenerateModal({
               </option>
             ))}
           </Select>
-          <Select
-            label="Add to column"
-            value={column}
-            onChange={setColumn}
-          >
+          <Select label="Add to column" value={column} onChange={setColumn}>
             {columns.map((item) => (
               <option key={item.name} value={item.name}>
                 {item.name}
@@ -189,17 +176,25 @@ export function AIGenerateModal({
                 className="rounded-xl border border-white/10 bg-black/20 p-3.5"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-medium text-zinc-100">{task.title}</p>
+                  <p className="text-sm font-medium text-zinc-100">
+                    {task.title}
+                  </p>
                   <PriorityBadge priority={task.priority} />
                 </div>
                 {task.description && (
-                  <p className="mt-1 text-xs text-zinc-500">{task.description}</p>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    {task.description}
+                  </p>
                 )}
               </div>
             ))}
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" onClick={() => generate()} disabled={loading}>
+            <Button
+              variant="ghost"
+              onClick={() => generate()}
+              disabled={loading}
+            >
               Regenerate
             </Button>
             <Button onClick={addAll} loading={loading}>

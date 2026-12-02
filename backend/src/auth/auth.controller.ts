@@ -58,7 +58,7 @@ export class AuthController {
     return this.startSession(response, await this.auth.login(dto));
   }
 
-  /** Silently renews the session from the 30-day refresh cookie. */
+  /** Silently renews the session from the 7-day refresh cookie. */
   @Post('refresh')
   @HttpCode(200)
   @Throttle({ short: { limit: 60, ttl: 60_000 } })

@@ -225,16 +225,42 @@ export class TasksService {
     const task = await this.require(boardId, taskId);
     const target = await this.columns.require(boardId, dto);
     const changedColumn = target.id !== task.columnId;
-    const position =
-      dto.position ?? dto.index ?? (await this.nextPosition(target.id));
-    const changed = changedColumn || position !== task.position;
+    let reordered = false;
+    if (dto.index !== undefined) {
+      reordered = await this.tasks.manager.transaction(async (manager) => {
+        const targetTasks = await manager.find(Task, {
+          where: { columnId: target.id },
+          order: { position: 'ASC' },
+        });
+        const originalOrder = targetTasks.map((item) => item.id);
+        const nextOrder = targetTasks.filter((item) => item.id !== task.id);
+        const index = Math.max(0, Math.min(dto.index!, nextOrder.length));
+        nextOrder.splice(index, 0, task);
 
-    if (!changed) return this.view(task.id);
+        const orderChanged =
+          originalOrder.length !== nextOrder.length ||
+          originalOrder.some((id, position) => id !== nextOrder[position]?.id);
+        if (!changedColumn && !orderChanged) return false;
 
-    task.columnId = target.id;
-    task.position = position;
+        nextOrder.forEach((item, position) => {
+          item.columnId = target.id;
+          item.position = (position + 1) * 1000;
+        });
+        await manager.save(Task, nextOrder);
+        return true;
+      });
+      if (!reordered) return this.view(task.id);
+    } else {
+      const position = dto.position ?? (await this.nextPosition(target.id));
+      if (!changedColumn && position === task.position) {
+        return this.view(task.id);
+      }
 
-    await this.tasks.save(task);
+      task.columnId = target.id;
+      task.position = position;
+      await this.tasks.save(task);
+    }
+
     await touchBoard(this.boards, boardId);
 
     if (changedColumn) {
@@ -248,7 +274,21 @@ export class TasksService {
     }
 
     const view = await this.view(task.id);
-    this.realtime.emit(boardId, 'task:moved', view);
+    if (reordered) {
+      const orderedTasks = await this.tasks.find({
+        where: { columnId: target.id },
+        order: { position: 'ASC' },
+        relations: { column: true, assignee: true },
+      });
+      const orderedViews = orderedTasks.map(toTaskView);
+      this.realtime.emit(boardId, 'tasks:reordered', orderedViews);
+      const movedView = orderedViews.find((item) => item.id === task.id);
+      if (!movedView)
+        throw new NotFoundException('Task not found after reorder');
+      this.realtime.emit(boardId, 'task:moved', movedView);
+    } else {
+      this.realtime.emit(boardId, 'task:moved', view);
+    }
     return view;
   }
 

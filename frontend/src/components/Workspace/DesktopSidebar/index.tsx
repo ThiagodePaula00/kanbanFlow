@@ -14,10 +14,13 @@ import {
   LogOut as LogOutIcon,
   Plus as PlusIcon,
   Shield as ShieldIcon,
+  Trash2 as TrashIcon,
 } from "lucide-react";
 import { PromptDialog } from "@/src/components/ui/PromptDialog";
+import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { useAuth } from "@/src/context/AuthContext";
 import { useBoards } from "@/src/context/BoardsContext";
+import toast from "react-hot-toast";
 
 const primaryLinks = [
   { name: "Overview", href: "/dashboard", icon: LayoutGridIcon },
@@ -72,7 +75,7 @@ export function DesktopSidebar({
   const router = useRouter();
   const pathname = usePathname();
   const { logout } = useAuth();
-  const { boards, loading, create } = useBoards();
+  const { boards, loading, create, remove } = useBoards();
   const collapsed = useSyncExternalStore(
     subscribeToSidebar,
     getSidebarCollapsed,
@@ -80,6 +83,11 @@ export function DesktopSidebar({
   );
   const [creating, setCreating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [boardToDelete, setBoardToDelete] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  const [deletingBoard, setDeletingBoard] = useState(false);
 
   async function createBoard(title: string) {
     setSubmitting(true);
@@ -89,6 +97,25 @@ export function DesktopSidebar({
       router.push(`/board/${board.id}`);
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function deleteBoard() {
+    if (!boardToDelete) return;
+    setDeletingBoard(true);
+    try {
+      await remove(boardToDelete.id);
+      toast.success(`"${boardToDelete.title}" was deleted`);
+      setBoardToDelete(null);
+      if (pathname === `/board/${boardToDelete.id}`) {
+        router.push("/dashboard");
+      }
+    } catch (cause) {
+      toast.error(
+        cause instanceof Error ? cause.message : "Could not delete the board",
+      );
+    } finally {
+      setDeletingBoard(false);
     }
   }
 
@@ -140,7 +167,9 @@ export function DesktopSidebar({
           WORKSPACE
         </p>
       )}
-      <nav className={collapsed ? "grid justify-items-center gap-1" : "grid gap-1"}>
+      <nav
+        className={collapsed ? "grid justify-items-center gap-1" : "grid gap-1"}
+      >
         {primaryLinks.map(({ name, href, icon: Icon }) => {
           const isActive = active === name;
           return (
@@ -215,25 +244,45 @@ export function DesktopSidebar({
             );
           }
           return (
-            <Link
+            <div
               key={board.id}
-              href={`/board/${board.id}`}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-xs transition ${
+              className={`group flex items-center rounded-lg transition ${
                 isActive
                   ? "bg-white/5 font-semibold text-white"
                   : "text-zinc-400 hover:bg-white/5 hover:text-white"
               }`}
             >
-              <i
-                className={`size-2 rounded-sm ${
-                  board.color === "amber" ? "bg-amber-400" : "bg-emerald-400"
-                }`}
-              />
-              <span className="min-w-0 flex-1 truncate">{board.title}</span>
-              {typeof board.taskCount === "number" && (
-                <span className="text-[9px] text-zinc-600">{board.taskCount}</span>
+              <Link
+                href={`/board/${board.id}`}
+                title={board.title}
+                className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-xs"
+              >
+                <i
+                  className={`size-2 shrink-0 rounded-sm ${
+                    board.color === "amber" ? "bg-amber-400" : "bg-emerald-400"
+                  }`}
+                />
+                <span className="min-w-0 flex-1 truncate">{board.title}</span>
+                {typeof board.taskCount === "number" && (
+                  <span className="text-[9px] text-zinc-600">
+                    {board.taskCount}
+                  </span>
+                )}
+              </Link>
+              {board.isOwner && (
+                <button
+                  type="button"
+                  aria-label={`Delete ${board.title}`}
+                  title={`Delete ${board.title}`}
+                  onClick={() =>
+                    setBoardToDelete({ id: board.id, title: board.title })
+                  }
+                  className="mr-1 grid size-7 shrink-0 place-items-center rounded text-zinc-500 transition hover:bg-rose-950/50 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                >
+                  <TrashIcon size={14} />
+                </button>
               )}
-            </Link>
+            </div>
           );
         })}
       </nav>
@@ -255,7 +304,9 @@ export function DesktopSidebar({
         </button>
       )}
 
-      <div className={`mt-auto ${collapsed ? "grid justify-items-center gap-1" : ""}`}>
+      <div
+        className={`mt-auto ${collapsed ? "grid justify-items-center gap-1" : ""}`}
+      >
         <button
           onClick={onSearch}
           title="Search tasks and pages"
@@ -303,6 +354,18 @@ export function DesktopSidebar({
         placeholder="e.g. Product launch"
         submitLabel={submitting ? "Creating…" : "Create board"}
         onSubmit={(title) => void createBoard(title)}
+      />
+      <ConfirmDialog
+        open={boardToDelete !== null}
+        onClose={() => {
+          if (!deletingBoard) setBoardToDelete(null);
+        }}
+        onConfirm={() => void deleteBoard()}
+        loading={deletingBoard}
+        danger
+        title="Delete this board?"
+        description={`"${boardToDelete?.title ?? ""}" and all of its columns and tasks will be permanently deleted.`}
+        confirmLabel="Delete board"
       />
     </aside>
   );

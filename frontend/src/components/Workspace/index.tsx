@@ -1,23 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import {
-  Activity as ActivityIcon,
-  FileText,
-  Sparkles,
-} from "lucide-react";
+import { Activity as ActivityIcon, FileText, Sparkles } from "lucide-react";
 import { ActivityFeed } from "@/src/components/ActivityFeed";
 import { CommandMenu } from "@/src/components/CommandMenu";
 import { AIGenerateModal } from "@/src/components/ai/AIGenerateModal";
 import { AISummaryModal } from "@/src/components/ai/AISummaryModal";
 import { BoardHeading } from "./BoardHeading";
+import { BoardPresence } from "./BoardPresence";
 import { InviteModal } from "./InviteModal";
 import { BoardStats } from "./BoardStats";
 import { BoardToolbar } from "./BoardToolbar";
 import { KanbanBoard } from "@/src/components/board/KanbanBoard";
 import { TaskModal } from "@/src/components/board/TaskModal";
 import { WorkspaceShell } from "./WorkspaceShell";
+import { ConfirmDialog } from "@/src/components/ui/ConfirmDialog";
 import { PromptDialog } from "@/src/components/ui/PromptDialog";
 import { useBoards } from "@/src/context/BoardsContext";
 import { useBoard } from "@/src/hooks/useBoard";
@@ -30,7 +29,8 @@ export default function Workspace({
   section = "Overview",
   boardId,
 }: WorkspaceProps) {
-  const { boards } = useBoards();
+  const router = useRouter();
+  const { boards, remove } = useBoards();
   const activeBoardId = boardId ?? boards[0]?.id;
 
   const {
@@ -38,11 +38,13 @@ export default function Workspace({
     tasks,
     columns,
     members,
+    presentUsers,
     activity,
     createTask,
     updateTask,
     deleteTask,
     moveTask,
+    moveColumn,
     addColumn,
     renameColumn,
     deleteColumn,
@@ -59,22 +61,53 @@ export default function Workspace({
     open: false,
     column: columns[0]?.name ?? "To do",
   });
+  const [aiGenKey, setAiGenKey] = useState(0);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [commandKey, setCommandKey] = useState(0);
   const [addColumnOpen, setAddColumnOpen] = useState(false);
+  const [confirmDeleteBoard, setConfirmDeleteBoard] = useState(false);
+  const [deletingBoard, setDeletingBoard] = useState(false);
+
+  const openCommandMenu = useCallback(() => {
+    setCommandKey((key) => key + 1);
+    setCommandOpen(true);
+  }, []);
+  const openAIGenerator = useCallback((column: string) => {
+    setAiGenKey((key) => key + 1);
+    setAiGen({ open: true, column });
+  }, []);
+
+  const handleDeleteBoard = async () => {
+    if (!activeBoardId) return;
+    setDeletingBoard(true);
+    try {
+      await remove(activeBoardId);
+      toast.success("Board deleted");
+      setConfirmDeleteBoard(false);
+      router.push("/dashboard");
+    } catch (cause) {
+      toast.error(
+        cause instanceof Error ? cause.message : "Could not delete the board",
+      );
+    } finally {
+      setDeletingBoard(false);
+    }
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setCommandOpen((current) => !current);
+        if (commandOpen) setCommandOpen(false);
+        else openCommandMenu();
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [commandOpen, openCommandMenu]);
 
   const filteredTasks = useMemo(
     () =>
@@ -145,15 +178,18 @@ export default function Workspace({
 
   const boardTitle =
     board?.title ??
-    (section === "Overview" ? boards[0]?.title ?? "Board" : section);
+    (section === "Overview" ? (boards[0]?.title ?? "Board") : section);
 
   return (
-    <WorkspaceShell section={section} onSearch={() => setCommandOpen(true)}>
+    <WorkspaceShell section={section} onSearch={openCommandMenu}>
       <div className="mx-auto max-w-375">
         <BoardHeading
           title={boardTitle}
           onAddTask={() => openNewTask(columns[0]?.name ?? "To do")}
           onShare={() => setInviteOpen(true)}
+          onDelete={
+            board?.isOwner ? () => setConfirmDeleteBoard(true) : undefined
+          }
         />
 
         <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
@@ -170,14 +206,14 @@ export default function Workspace({
             <FileText size={14} /> Summary
           </button>
           <button
-            onClick={() =>
-              setAiGen({ open: true, column: columns[0]?.name ?? "To do" })
-            }
+            onClick={() => openAIGenerator(columns[0]?.name ?? "To do")}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-semibold text-white transition hover:bg-brand-bright"
           >
             <Sparkles size={14} /> AI tasks
           </button>
         </div>
+
+        {activeBoardId ? <BoardPresence users={presentUsers} /> : null}
 
         <BoardStats tasks={tasks} />
         <BoardToolbar
@@ -191,10 +227,14 @@ export default function Workspace({
           <KanbanBoard
             columns={columns}
             tasks={filteredTasks}
+            allTasks={tasks}
             onTaskClick={openTask}
             onAddTask={openNewTask}
-            onAiGenerate={(column) => setAiGen({ open: true, column })}
-            onMoveTask={(taskId, column) => void moveTask(taskId, column)}
+            onAiGenerate={openAIGenerator}
+            onMoveTask={(taskId, column, index) =>
+              void moveTask(taskId, column, index)
+            }
+            onMoveColumn={(columnId, index) => void moveColumn(columnId, index)}
             onRenameColumn={renameColumn}
             onDeleteColumn={deleteColumn}
             onAddColumn={() => setAddColumnOpen(true)}
@@ -203,6 +243,7 @@ export default function Workspace({
       </div>
 
       <TaskModal
+        key={`${taskModal.open ? "open" : "closed"}:${taskModal.task?.id ?? taskModal.column}`}
         open={taskModal.open}
         onClose={() =>
           setTaskModal({ open: false, task: null, column: taskModal.column })
@@ -217,6 +258,7 @@ export default function Workspace({
         onBreakdown={handleBreakdown}
       />
       <AIGenerateModal
+        key={aiGenKey}
         open={aiGen.open}
         onClose={() => setAiGen({ open: false, column: aiGen.column })}
         columns={columns}
@@ -248,6 +290,7 @@ export default function Workspace({
         boardId={activeBoardId}
       />
       <CommandMenu
+        key={commandKey}
         open={commandOpen}
         onClose={() => setCommandOpen(false)}
         tasks={tasks}
@@ -265,6 +308,18 @@ export default function Workspace({
           addColumn(name);
           setAddColumnOpen(false);
         }}
+      />
+      <ConfirmDialog
+        open={confirmDeleteBoard}
+        onClose={() => {
+          if (!deletingBoard) setConfirmDeleteBoard(false);
+        }}
+        onConfirm={() => void handleDeleteBoard()}
+        loading={deletingBoard}
+        danger
+        title="Delete this board?"
+        description={`"${boardTitle}" and all of its columns and tasks will be permanently deleted.`}
+        confirmLabel="Delete board"
       />
     </WorkspaceShell>
   );

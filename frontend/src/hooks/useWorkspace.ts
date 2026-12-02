@@ -21,20 +21,26 @@ export function useWorkspace() {
   const [result, setResult] = useState<{
     key: string;
     tasks: WorkspaceTask[];
-  }>({ key: "", tasks: [] });
+    error: string | null;
+  }>({ key: "", tasks: [], error: null });
 
   useEffect(() => {
     if (loading || !boards.length) return;
 
     let cancelled = false;
 
-    Promise.all(boards.map((board) => boardApi.get(board.id).catch(() => null)))
-      .then((details) => {
+    Promise.allSettled(boards.map((board) => boardApi.get(board.id))).then(
+      (details) => {
         if (cancelled) return;
         const all: WorkspaceTask[] = [];
+        const failures: PromiseRejectedResult[] = [];
 
-        details.forEach((detail, index) => {
-          if (!detail) return;
+        details.forEach((result, index) => {
+          if (result.status === "rejected") {
+            failures.push(result);
+            return;
+          }
+          const detail = result.value;
           const board = detail.board ?? boards[index];
           for (const task of detail.tasks ?? []) {
             all.push({
@@ -46,11 +52,15 @@ export function useWorkspace() {
           }
         });
 
-        setResult({ key: boardIds, tasks: all });
-      })
-      .catch(() => {
-        if (!cancelled) setResult({ key: boardIds, tasks: [] });
-      });
+        const failure = failures[0]?.reason;
+        const detailError = failures.length
+          ? `Could not load ${failures.length} of ${boards.length} boards${
+              failure instanceof Error ? `: ${failure.message}` : ""
+            }`
+          : null;
+        setResult({ key: boardIds, tasks: all, error: detailError });
+      },
+    );
 
     return () => {
       cancelled = true;
@@ -58,12 +68,13 @@ export function useWorkspace() {
   }, [boards, boardIds, loading]);
 
   const tasks = boards.length && result.key === boardIds ? result.tasks : [];
+  const detailError = result.key === boardIds ? result.error : null;
 
   return {
     boards,
     tasks,
     loading: loading || (boards.length > 0 && result.key !== boardIds),
-    error,
+    error: error ?? detailError,
     refresh,
     createBoard: create,
     removeBoard: remove,

@@ -16,7 +16,8 @@ afterEach(() => {
 
 describe('readCookie', () => {
   it('finds a cookie among several', () => {
-    const header = 'theme=dark; kf_access=header.payload.signature; kf_refresh=abc';
+    const header =
+      'theme=dark; kf_access=header.payload.signature; kf_refresh=abc';
 
     expect(readCookie(header, 'kf_access')).toBe('header.payload.signature');
     expect(readCookie(header, 'kf_refresh')).toBe('abc');
@@ -46,9 +47,10 @@ describe('session cookie options', () => {
     expect(options.path).toBe('/');
   });
 
-  it('keeps the access token short and the refresh token long lived', () => {
+  it('keeps access short and refresh tokens valid for one week', () => {
     expect(accessCookieOptions().maxAge).toBe(ACCESS_TOKEN_TTL * 1000);
     expect(refreshCookieOptions().maxAge).toBe(REFRESH_TOKEN_TTL * 1000);
+    expect(REFRESH_TOKEN_TTL).toBe(7 * 24 * 60 * 60);
     expect(REFRESH_TOKEN_TTL).toBeGreaterThan(ACCESS_TOKEN_TTL * 100);
   });
 

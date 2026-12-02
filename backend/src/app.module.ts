@@ -12,8 +12,27 @@ import { BoardsModule } from './boards/boards.module.js';
 import { resolveSynchronize } from './common/database.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 import { UsersModule } from './users/users.module.js';
+import { InitialSchema1796230000000 } from './migrations/InitialSchema1796230000000.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
+
+const observabilityModules = () => {
+  const appKey = process.env.OBSERVE_APP_KEY;
+  const appSecret = process.env.OBSERVE_APP_SECRET;
+  if (Boolean(appKey) !== Boolean(appSecret)) {
+    throw new Error(
+      'OBSERVE_APP_KEY and OBSERVE_APP_SECRET must both be configured',
+    );
+  }
+  if (!appKey || !appSecret) return [];
+  return [
+    ObserveModule.forRoot({
+      appKey,
+      appSecret,
+      serviceId: 'backend',
+    }),
+  ];
+};
 
 @Module({
   imports: [
@@ -37,19 +56,12 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         password: config.get<string>('DB_PASSWORD') ?? 'kanbanflow',
         database: config.get<string>('DB_NAME') ?? 'kanbanflow',
         autoLoadEntities: true,
-        synchronize: resolveSynchronize((key) =>
-          config.get<string>(key),
-        ),
+        migrations: [InitialSchema1796230000000],
+        migrationsRun: true,
+        synchronize: resolveSynchronize((key) => config.get<string>(key)),
       }),
     }),
-    // Distributed tracing, auto-correlated logs, request/job metrics, error
-    // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
-    // then run `npx @nestjs/observe link` to write your key pair into .env.
-    ObserveModule.forRoot({
-      appKey: process.env.OBSERVE_APP_KEY ?? 'YOUR_APP_KEY',
-      appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
-      serviceId: 'backend',
-    }),
+    ...observabilityModules(),
     AuthModule,
     UsersModule,
     BoardsModule,

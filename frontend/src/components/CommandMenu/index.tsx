@@ -44,8 +44,6 @@ export function CommandMenu({
 
   useEffect(() => {
     if (!open) return;
-    setQuery("");
-    setActive(0);
     const timer = window.setTimeout(() => inputRef.current?.focus(), 60);
     return () => window.clearTimeout(timer);
   }, [open]);
@@ -53,9 +51,24 @@ export function CommandMenu({
   const items = useMemo<Item[]>(() => {
     const go = (href: string) => () => router.push(href);
     const navigation: Item[] = [
-      { id: "dashboard", label: "Go to overview", icon: LayoutDashboard, onSelect: go("/dashboard") },
-      { id: "my-tasks", label: "Go to My tasks", icon: ListTodo, onSelect: go("/my-tasks") },
-      { id: "calendar", label: "Go to Calendar", icon: Calendar, onSelect: go("/calendar") },
+      {
+        id: "dashboard",
+        label: "Go to overview",
+        icon: LayoutDashboard,
+        onSelect: go("/dashboard"),
+      },
+      {
+        id: "my-tasks",
+        label: "Go to My tasks",
+        icon: ListTodo,
+        onSelect: go("/my-tasks"),
+      },
+      {
+        id: "calendar",
+        label: "Go to Calendar",
+        icon: Calendar,
+        onSelect: go("/calendar"),
+      },
       { id: "team", label: "Go to Team", icon: Users, onSelect: go("/team") },
     ];
     const taskItems: Item[] = tasks.map((task) => ({
@@ -75,9 +88,15 @@ export function CommandMenu({
     );
   }, [onTaskSelect, query, router, tasks]);
 
+  const close = () => {
+    setQuery("");
+    setActive(0);
+    onClose();
+  };
+
   const run = (item?: Item) => {
     if (!item) return;
-    onClose();
+    close();
     item.onSelect();
   };
 
@@ -92,7 +111,7 @@ export function CommandMenu({
       event.preventDefault();
       run(items[active]);
     } else if (event.key === "Escape") {
-      onClose();
+      close();
     }
   };
 
@@ -109,7 +128,7 @@ export function CommandMenu({
         >
           <div
             className="fixed inset-0 bg-black/65 backdrop-blur-sm"
-            onClick={onClose}
+            onClick={close}
           />
           <motion.div
             className="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border border-white/10 bg-asphalt shadow-2xl shadow-black/50"
@@ -154,7 +173,9 @@ export function CommandMenu({
                     <item.icon className="size-4" />
                     <span className="flex-1 truncate">{item.label}</span>
                     {item.sub && (
-                      <span className="text-[11px] text-zinc-600">{item.sub}</span>
+                      <span className="text-[11px] text-zinc-600">
+                        {item.sub}
+                      </span>
                     )}
                     {active === index && (
                       <CornerDownLeft className="size-3.5 text-zinc-500" />

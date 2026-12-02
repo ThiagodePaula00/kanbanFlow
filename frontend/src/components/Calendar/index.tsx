@@ -36,7 +36,7 @@ const dueKey = (task: WorkspaceTask) => {
 
 export function CalendarView() {
   const router = useRouter();
-  const { tasks, loading } = useWorkspace();
+  const { tasks, loading, error, refresh } = useWorkspace();
   const [cursor, setCursor] = useState(() => new Date());
   const [commandOpen, setCommandOpen] = useState(false);
 
@@ -56,14 +56,19 @@ export function CalendarView() {
     return map;
   }, [tasks]);
 
+  const datedTasks = useMemo(
+    () => tasks.filter((task) => dueKey(task) !== null),
+    [tasks],
+  );
+
   const monthCount = useMemo(
     () =>
-      tasks.filter((task) => {
+      datedTasks.filter((task) => {
         const key = dueKey(task);
         if (!key) return false;
         return isSameMonth(new Date(`${key}T12:00:00`), cursor);
       }).length,
-    [tasks, cursor],
+    [datedTasks, cursor],
   );
 
   const openTask = (task: WorkspaceTask) => {
@@ -84,6 +89,23 @@ export function CalendarView() {
           Every task with a due date, across your boards.
         </p>
       </section>
+
+      {error ? (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/5 px-4 py-3">
+          <div>
+            <p className="text-sm font-medium text-rose-200">
+              Couldn&apos;t load the calendar
+            </p>
+            <p className="mt-0.5 text-xs text-rose-200/70">{error}</p>
+          </div>
+          <button
+            onClick={() => void refresh()}
+            className="inline-flex h-9 items-center rounded-lg border border-white/10 px-3 text-xs text-zinc-200 transition hover:bg-white/5"
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <h2 className="text-lg font-semibold tracking-tight text-white">
@@ -131,6 +153,17 @@ export function CalendarView() {
 
         {loading ? (
           <div className="skeleton h-140" />
+        ) : !error && datedTasks.length === 0 ? (
+          <div className="grid min-h-72 place-items-center px-6 text-center">
+            <div>
+              <p className="text-sm font-medium text-white">
+                No tasks with due dates
+              </p>
+              <p className="mt-1 text-xs text-zinc-500">
+                Tasks with a due date will appear on the calendar.
+              </p>
+            </div>
+          </div>
         ) : (
           <div className="grid grid-cols-7">
             {days.map((day) => {

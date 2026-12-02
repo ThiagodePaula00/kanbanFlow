@@ -4,7 +4,12 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
  * Sessions live in httpOnly cookies, so nothing is stored in localStorage and
  * no script can read the tokens. Every request sends the cookies along.
  */
-const NO_RETRY = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"];
+const NO_RETRY = [
+  "/auth/login",
+  "/auth/register",
+  "/auth/refresh",
+  "/auth/logout",
+];
 
 /** Shared in-flight refresh so parallel 401s trigger a single renewal. */
 let refreshing: {
@@ -116,11 +121,13 @@ export const columnApi = {
       `/boards/${boardId}/columns/${columnId}`,
       json("PATCH", data),
     ),
-  remove: (boardId: string, columnId: string) =>
-    request<void>(
-      `/boards/${boardId}/columns/${columnId}`,
-      json("DELETE"),
+  move: (boardId: string, columnId: string, index: number) =>
+    request<ColumnDto[]>(
+      `/boards/${boardId}/columns/${columnId}/move`,
+      json("PATCH", { index }),
     ),
+  remove: (boardId: string, columnId: string) =>
+    request<void>(`/boards/${boardId}/columns/${columnId}`, json("DELETE")),
 };
 
 export const taskApi = {
@@ -132,7 +139,12 @@ export const taskApi = {
   move: (
     boardId: string,
     taskId: string | number,
-    data: { column?: string; columnId?: string; position?: number },
+    data: {
+      column?: string;
+      columnId?: string;
+      position?: number;
+      index?: number;
+    },
   ) =>
     request<Task>(
       `/boards/${boardId}/tasks/${taskId}/move`,
@@ -165,10 +177,7 @@ export const aiApi = {
       json("POST", data),
     ),
   summary: (boardId: string) =>
-    request<AiSummaryResponse>(
-      `/boards/${boardId}/ai/summary`,
-      json("POST"),
-    ),
+    request<AiSummaryResponse>(`/boards/${boardId}/ai/summary`, json("POST")),
 };
 
 export const invitationsApi = {
@@ -177,10 +186,7 @@ export const invitationsApi = {
     boardId: string,
     data: { email: string; role?: "member" | "admin" },
   ) =>
-    request<Invitation>(
-      `/boards/${boardId}/invitations`,
-      json("POST", data),
-    ),
+    request<Invitation>(`/boards/${boardId}/invitations`, json("POST", data)),
   accept: (id: string) =>
     request<Invitation>(`/invitations/${id}/accept`, json("POST")),
   decline: (id: string) =>
