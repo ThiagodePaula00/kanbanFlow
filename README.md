@@ -14,8 +14,8 @@ kanbanFlow is a full-stack Kanban workspace: Next.js on the frontend, NestJS + P
 
 ### Accounts
 
-- Register and log in with e-mail and password (bcrypt hash, JWT valid for 7 days).
-- Session restored from `localStorage` on reload.
+- Register and log in with e-mail and password (bcrypt hash).
+- Sessions use httpOnly cookies: a 15-minute access token plus a 30-day rolling refresh token, so a returning visitor stays signed in while no script can read the tokens. Reloading restores the session silently through `POST /auth/refresh`.
 - Board access is restricted to owners and members; only owners can delete a board.
 - Board invitations: owners and admins invite by e-mail from the Share dialog, the invitee gets a real-time notification in the bell and accepts or declines it there.
 
@@ -77,11 +77,13 @@ src/lib/            API client, socket client, utilities
 
 ## API overview
 
-All routes are prefixed by the API base URL (no `/api` segment) and expect `Authorization: Bearer <token>` unless marked public.
+All routes are prefixed by the API base URL (no `/api` segment) and authenticate from the httpOnly session cookie (`Authorization: Bearer <token>` is still accepted for scripts) unless marked public.
 
 ```text
 POST   /auth/register                     public
 POST   /auth/login                        public
+POST   /auth/refresh                      renews the cookie pair
+POST   /auth/logout                       clears the session cookies
 GET    /auth/me
 GET    /users/search?q=term               only people who share a board
 DELETE /users/me                          current password required
@@ -203,7 +205,7 @@ Backend:
 | `DB_SYNCHRONIZE` | `true` unless `NODE_ENV=production` | Create/update schema from entities; always off in production |
 | `NODE_ENV` | unset | `production` enables strict CORS and production defaults |
 | `JWT_SECRET` | **required** | JWT signing secret, at least 32 characters (`openssl rand -hex 32`); startup fails when missing or weaker |
-| `CORS_ORIGINS` | empty (development reflects origins) | Comma-separated browser origins; required in production |
+| `CORS_ORIGINS` | empty (development allows `localhost:3000`/`3001`) | Comma-separated browser origins; required in production |
 | `GEMINI_API_KEY` | empty | Enables Gemini; empty uses the local fallback |
 | `GEMINI_MODEL` | `gemini-2.0-flash` | Gemini model |
 

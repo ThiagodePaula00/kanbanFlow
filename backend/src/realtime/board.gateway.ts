@@ -13,12 +13,18 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
+import { ACCESS_TOKEN_COOKIE, readCookie } from '../auth/auth.cookies.js';
 import { BoardMember } from '../boards/board-member.entity.js';
 import { allowCorsOrigin } from '../common/cors.js';
 import { initialsOf } from '../common/mappers.js';
 import { RealtimeService } from './realtime.service.js';
 
-type JwtPayload = { sub: string; email: string; name: string };
+type JwtPayload = {
+  sub: string;
+  email: string;
+  name: string;
+  typ?: string;
+};
 
 type PresenceUser = {
   userId: string;
@@ -75,6 +81,11 @@ export class BoardGateway
 
     try {
       const payload = await this.jwt.verifyAsync<JwtPayload>(token);
+      // Refresh tokens must never open a socket.
+      if (payload.typ !== 'access') {
+        client.disconnect(true);
+        return;
+      }
       client.data.user = {
         userId: payload.sub,
         name: payload.name,
@@ -210,13 +221,22 @@ export class BoardGateway
     }
   }
 
+  /**
+   * The browser sends the httpOnly session cookie with the handshake because
+   * the client connects with `withCredentials`. The auth payload and bearer
+   * header remain for non-browser clients.
+   */
   private readToken(client: Socket) {
+    const cookie = readCookie(
+      client.handshake.headers.cookie,
+      ACCESS_TOKEN_COOKIE,
+    );
     const auth = client.handshake.auth as { token?: string } | undefined;
     const header = client.handshake.headers.authorization;
     const bearer = typeof header === 'string' && header.startsWith('Bearer ')
       ? header.slice(7).trim()
       : undefined;
-    return auth?.token || bearer || null;
+    return cookie || auth?.token || bearer || null;
   }
 
   private boardIdOf(body: string | { boardId?: string }) {

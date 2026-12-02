@@ -7,13 +7,7 @@ import {
   useEffect,
   useState,
 } from "react";
-import {
-  authApi,
-  clearToken,
-  getToken,
-  setToken,
-  type User,
-} from "@/src/lib/api";
+import { authApi, type User } from "@/src/lib/api";
 import { connectSocket, disconnectSocket } from "@/src/lib/socket";
 
 type Credentials = { email: string; password: string };
@@ -33,27 +27,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!getToken()) {
-      setLoading(false);
-      return;
-    }
+    // The API renews the access token from the refresh cookie on a 401, so a
+    // returning visitor is signed in without typing a password again.
     authApi
       .me()
-      .then(setUser)
-      .then(connectSocket)
-      .catch(clearToken)
+      .then((nextUser) => {
+        setUser(nextUser);
+        connectSocket();
+      })
+      .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
 
-  const acceptSession = useCallback(
-    ({ user: nextUser, token }: { user: User; token: string }) => {
-      setToken(token);
-      setUser(nextUser);
-      connectSocket();
-      return nextUser;
-    },
-    [],
-  );
+  const acceptSession = useCallback(({ user: nextUser }: { user: User }) => {
+    setUser(nextUser);
+    connectSocket();
+    return nextUser;
+  }, []);
 
   const login = useCallback(
     async (data: Credentials) => acceptSession(await authApi.login(data)),
@@ -64,7 +54,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [acceptSession],
   );
   const logout = useCallback(() => {
-    clearToken();
+    // Clear the server-side cookies as well; the UI does not wait for it.
+    void authApi.logout().catch(() => undefined);
     disconnectSocket();
     setUser(null);
   }, []);

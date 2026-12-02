@@ -3,6 +3,14 @@ type OriginCallback = (
   allow?: boolean,
 ) => void;
 
+/** Local frontend origins allowed while developing. */
+export const DEVELOPMENT_ORIGINS = [
+  'http://localhost:3000',
+  'http://localhost:3001',
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:3001',
+];
+
 /** Parses the comma-separated list of browser origins allowed to call the API. */
 export const configuredOrigins = () =>
   (process.env.CORS_ORIGINS ?? '')
@@ -11,6 +19,17 @@ export const configuredOrigins = () =>
     .filter(Boolean);
 
 const isProduction = () => process.env.NODE_ENV === 'production';
+
+/**
+ * Development only trusts the local app ports (and any explicitly configured
+ * origin); production trusts exactly the configured allowlist.
+ */
+export const allowedOrigins = () => {
+  const configured = configuredOrigins();
+  return isProduction()
+    ? configured
+    : [...new Set([...DEVELOPMENT_ORIGINS, ...configured])];
+};
 
 /**
  * Fails fast instead of reflecting arbitrary origins: production deployments
@@ -39,13 +58,7 @@ export const allowCorsOrigin = (
     return;
   }
 
-  if (!isProduction()) {
-    // Development keeps reflecting origins so LAN devices and tooling work.
-    callback(null, true);
-    return;
-  }
-
-  if (configuredOrigins().includes(origin)) {
+  if (allowedOrigins().includes(origin)) {
     callback(null, true);
     return;
   }
@@ -55,5 +68,7 @@ export const allowCorsOrigin = (
 
 export const corsOptions = () => {
   assertCorsConfigured();
+  // `credentials: true` is required so the browser sends the httpOnly session
+  // cookies; it is only ever paired with the explicit allowlist above.
   return { credentials: true, origin: allowCorsOrigin };
 };

@@ -35,7 +35,7 @@ const buildGateway = () => {
     return client;
   };
 
-  return { gateway, server, broadcast, makeClient };
+  return { gateway, server, broadcast, makeClient, jwt };
 };
 
 describe('BoardGateway presence', () => {
@@ -111,6 +111,59 @@ describe('BoardGateway presence', () => {
     gateway.handleDisconnect(client as never);
 
     expect(broadcast).toHaveBeenCalledTimes(0);
+  });
+});
+
+describe('BoardGateway authentication', () => {
+  const buildHandshake = () => ({
+    id: 'socket-1',
+    data: {} as { user?: unknown },
+    handshake: {
+      headers: { cookie: 'theme=dark; kf_access=cookie-token' },
+      auth: {},
+    },
+    join: vi.fn(async () => undefined),
+    disconnect: vi.fn(),
+  });
+
+  it('authenticates a socket from the httpOnly session cookie', async () => {
+    const { gateway, jwt } = buildGateway();
+    const client = buildHandshake();
+    jwt.verifyAsync.mockResolvedValueOnce({
+      sub: 'user-1',
+      name: 'Alex Morgan',
+      email: 'alex@example.com',
+      typ: 'access',
+    });
+
+    await gateway.handleConnection(client as never);
+
+    expect(jwt.verifyAsync).toHaveBeenCalledWith('cookie-token');
+    expect(client.data.user).toMatchObject({ userId: 'user-1' });
+    expect(client.join).toHaveBeenCalledWith('user:user-1');
+  });
+
+  it('drops a socket that presents a refresh token', async () => {
+    const { gateway, jwt } = buildGateway();
+    const client = buildHandshake();
+    jwt.verifyAsync.mockResolvedValueOnce({ sub: 'user-1', typ: 'refresh' });
+
+    await gateway.handleConnection(client as never);
+
+    expect(client.disconnect).toHaveBeenCalledWith(true);
+    expect(client.data.user).toBeUndefined();
+    expect(client.join).not.toHaveBeenCalled();
+  });
+
+  it('drops a socket without any credentials', async () => {
+    const { gateway, jwt } = buildGateway();
+    const client = buildHandshake();
+    client.handshake.headers = {} as never;
+
+    await gateway.handleConnection(client as never);
+
+    expect(jwt.verifyAsync).not.toHaveBeenCalled();
+    expect(client.disconnect).toHaveBeenCalledWith(true);
   });
 });
 

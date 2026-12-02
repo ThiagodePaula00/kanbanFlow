@@ -1,8 +1,10 @@
 import {
   allowCorsOrigin,
+  allowedOrigins,
   assertCorsConfigured,
   configuredOrigins,
   corsOptions,
+  DEVELOPMENT_ORIGINS,
 } from './cors.js';
 
 const original = {
@@ -49,14 +51,30 @@ describe('CORS configuration', () => {
     process.env.CORS_ORIGINS = 'https://app.example.com';
 
     expect(checkOrigin('https://app.example.com')[0]).toBeNull();
+    expect(checkOrigin('http://localhost:3001')[0]).toBeInstanceOf(Error);
     expect(checkOrigin('https://evil.example.com')[0]).toBeInstanceOf(Error);
   });
 
-  it('keeps reflecting origins during development', () => {
+  it('only trusts the local app ports during development', () => {
     process.env.NODE_ENV = 'development';
     delete process.env.CORS_ORIGINS;
 
+    expect(allowedOrigins()).toEqual(expect.arrayContaining(DEVELOPMENT_ORIGINS));
+    expect(checkOrigin('http://localhost:3000')[0]).toBeNull();
     expect(checkOrigin('http://localhost:3001')[0]).toBeNull();
+    expect(checkOrigin('http://evil.example.com')[0]).toBeInstanceOf(Error);
+    expect(checkOrigin('http://localhost:9999')[0]).toBeInstanceOf(Error);
+  });
+
+  it('adds configured origins to the development list', () => {
+    process.env.NODE_ENV = 'development';
+    process.env.CORS_ORIGINS = 'https://app.example.com';
+
+    expect(checkOrigin('https://app.example.com')[0]).toBeNull();
+    expect(checkOrigin('https://other.example.com')[0]).toBeInstanceOf(Error);
+  });
+
+  it('keeps credentials enabled so the session cookies travel', () => {
     expect(corsOptions().credentials).toBe(true);
   });
 
