@@ -21,6 +21,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY --from=build --chown=node:node /app/.next ./.next
 COPY --from=build --chown=node:node /app/next.config.ts ./next.config.ts
+RUN chown -R node:node /app/node_modules
 
 EXPOSE 3000
 

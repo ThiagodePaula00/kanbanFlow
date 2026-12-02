@@ -144,7 +144,7 @@ Socket events: `board:join`, `board:leave`, `presence:cursor` (client → server
 
 ### With Docker Compose
 
-Prerequisites: Docker and the Compose plugin, plus the real `backend/.env` and `frontend/.env` files. Compose reads them directly and only overrides the container network settings (`PORT`, `DB_HOST`, `DB_PORT`); the PostgreSQL container also needs the database credentials from the same file:
+Prerequisites: Docker and the Compose plugin, plus the real `backend/.env` and `frontend/.env` files. Compose reads them directly, sets the app containers to development mode, and overrides the container network settings (`PORT`, `DB_HOST`, `DB_PORT`). The PostgreSQL container also needs the database credentials from the same file:
 
 ```sh
 docker compose --env-file backend/.env up --build
@@ -155,6 +155,8 @@ Local addresses:
 - Frontend: <http://localhost:3001>
 - Backend: <http://localhost:3000>
 - PostgreSQL: `localhost:5432`
+
+Development dependencies and build output use Docker-managed volumes with permissions for the non-root `node` user, so Compose does not write `dist` into the host checkout.
 
 Stop with `Ctrl+C`, or:
 
@@ -253,7 +255,7 @@ Frontend:
 | `NEXT_PUBLIC_API_URL` | `http://localhost:3000` | NestJS API base URL |
 | `NEXT_PUBLIC_SOCKET_URL` | same as `NEXT_PUBLIC_API_URL` | Socket.IO URL |
 
-The backend reads `backend/.env` and the frontend reads `frontend/.env` (Next.js loads it automatically). In Docker, Compose injects those same files and only overrides `PORT`, `DB_HOST` and `DB_PORT` for container networking. The defaults above are the services' fallbacks; `JWT_SECRET` is required and `CORS_ORIGINS` is required in production. The `.env.example` files are references only — nothing loads them.
+The backend reads `backend/.env` and the frontend reads `frontend/.env` (Next.js loads it automatically). In Docker, Compose injects those same files, sets `NODE_ENV=development`, and overrides `PORT`, `DB_HOST` and `DB_PORT` for container networking. The defaults above are the services' fallbacks; `JWT_SECRET` is required and `CORS_ORIGINS` is required in production. The `.env.example` files are references only — nothing loads them.
 
 ## Data model
 
