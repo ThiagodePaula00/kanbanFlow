@@ -83,7 +83,8 @@ All routes are prefixed by the API base URL (no `/api` segment) and expect `Auth
 POST   /auth/register                     public
 POST   /auth/login                        public
 GET    /auth/me
-GET    /users/search?q=term
+GET    /users/search?q=term               only people who share a board
+DELETE /users/me                          current password required
 
 GET    /boards
 POST   /boards
@@ -113,6 +114,8 @@ POST   /boards/:boardId/ai/generate-tasks
 POST   /boards/:boardId/ai/breakdown
 POST   /boards/:boardId/ai/summary
 ```
+
+Sensitive routes are rate limited per IP: `/auth/login` and `/auth/register` accept 5 requests/minute (30/hour), and `DELETE /users/me` accepts 10 per 15 minutes. The rest of the API allows 300 requests/minute. Responses over the limit use HTTP 429. Socket events are throttled per connection as well (`board:join`, `presence:cursor`), and the API sends the usual hardening headers (helmet).
 
 Socket events: `board:join`, `board:leave`, `presence:cursor` (client → server); `presence:sync`, `presence:join`, `presence:leave`, `presence:cursor`, `board:updated`, `board:deleted`, `column:*`, `task:*`, `member:*`, `activity:created`, `invitation:created` (server → client). Each signed-in socket also joins a personal room, used for invitations.
 
@@ -197,9 +200,9 @@ Backend:
 | `DB_NAME` | `kanbanflow` | Database name |
 | `DB_USER` | `kanbanflow` | Database user |
 | `DB_PASSWORD` | `kanbanflow` | Database password |
-| `DB_SYNCHRONIZE` | `true` unless `NODE_ENV=production` | Create/update schema from entities |
+| `DB_SYNCHRONIZE` | `true` unless `NODE_ENV=production` | Create/update schema from entities; always off in production |
 | `NODE_ENV` | unset | `production` enables strict CORS and production defaults |
-| `JWT_SECRET` | **required** | JWT signing secret; startup fails when missing |
+| `JWT_SECRET` | **required** | JWT signing secret, at least 32 characters (`openssl rand -hex 32`); startup fails when missing or weaker |
 | `CORS_ORIGINS` | empty (development reflects origins) | Comma-separated browser origins; required in production |
 | `GEMINI_API_KEY` | empty | Enables Gemini; empty uses the local fallback |
 | `GEMINI_MODEL` | `gemini-2.0-flash` | Gemini model |

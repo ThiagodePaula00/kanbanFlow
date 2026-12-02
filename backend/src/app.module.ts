@@ -1,12 +1,15 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { createObserveModule } from '@nestjs/observe';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AiModule } from './ai/ai.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BoardsModule } from './boards/boards.module.js';
+import { resolveSynchronize } from './common/database.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -15,6 +18,15 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    // Two windows: a short burst limit and an hourly ceiling, both per IP.
+    // Sensitive routes override them with @Throttle (auth, account deletion).
+    ThrottlerModule.forRoot({
+      throttlers: [
+        { name: 'short', ttl: 60_000, limit: 300 },
+        { name: 'long', ttl: 60 * 60_000, limit: 5_000 },
+      ],
+      errorMessage: 'Too many requests. Please try again later.',
+    }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -25,10 +37,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         password: config.get<string>('DB_PASSWORD') ?? 'kanbanflow',
         database: config.get<string>('DB_NAME') ?? 'kanbanflow',
         autoLoadEntities: true,
-        synchronize:
-          config.get<string>('DB_SYNCHRONIZE') !== undefined
-            ? config.get<string>('DB_SYNCHRONIZE') === 'true'
-            : config.get<string>('NODE_ENV') !== 'production',
+        synchronize: resolveSynchronize((key) =>
+          config.get<string>(key),
+        ),
       }),
     }),
     // Distributed tracing, auto-correlated logs, request/job metrics, error
@@ -46,6 +57,6 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     RealtimeModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

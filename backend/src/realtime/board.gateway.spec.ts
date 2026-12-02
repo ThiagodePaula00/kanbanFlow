@@ -113,3 +113,39 @@ describe('BoardGateway presence', () => {
     expect(broadcast).toHaveBeenCalledTimes(0);
   });
 });
+
+describe('BoardGateway limits', () => {
+  it('ignores cursors from sockets that never joined the board', () => {
+    const { gateway, makeClient } = buildGateway();
+    const client = makeClient('socket-1');
+
+    gateway.cursor(client as never, { boardId: 'board-1', x: 1, y: 2 });
+
+    expect(client.broadcast).not.toHaveBeenCalled();
+  });
+
+  it('caps cursor broadcasts so a socket cannot flood the room', async () => {
+    const { gateway, makeClient } = buildGateway();
+    const client = makeClient('socket-1');
+
+    await gateway.join(client as never, 'board-1');
+    client.broadcast.mockClear();
+    for (let index = 0; index < 100; index += 1) {
+      gateway.cursor(client as never, { boardId: 'board-1', x: index, y: index });
+    }
+
+    expect(client.broadcast).toHaveBeenCalledTimes(30);
+  });
+
+  it('caps board joins per socket', async () => {
+    const { gateway, makeClient } = buildGateway();
+    const client = makeClient('socket-1');
+
+    for (let index = 0; index < 20; index += 1) {
+      await gateway.join(client as never, `board-${index}`);
+    }
+
+    // The first ten joins are accepted, the rest are dropped before any query.
+    expect(client.join).toHaveBeenCalledTimes(10);
+  });
+});

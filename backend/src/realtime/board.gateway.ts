@@ -46,6 +46,11 @@ export class BoardGateway
   >();
   /** socketId -> boards the socket joined, used to clean up on disconnect. */
   private readonly subscriptions = new Map<string, Set<string>>();
+  /** `<socketId>:<bucket>` -> event window, so a socket cannot flood us. */
+  private readonly limits = new Map<
+    string,
+    { count: number; resetAt: number }
+  >();
 
   @WebSocketServer()
   server: Server;
@@ -92,6 +97,8 @@ export class BoardGateway
     const boardId = this.boardIdOf(body);
     const user = client.data.user;
     if (!boardId || !user) return;
+    // Each join costs a membership query; cap the rate per socket.
+    if (!this.allow(client.id, 'join', 10, 10_000)) return;
 
     const allowed = await this.members.count({
       where: { boardId, userId: user.userId },
@@ -137,17 +144,28 @@ export class BoardGateway
     @MessageBody() body: { boardId?: string; x?: number; y?: number },
   ) {
     const boardId = body?.boardId;
-    if (!boardId || !client.data.user) return;
+    const user = client.data.user;
+    if (!boardId || !user) return;
+
+    // Only sockets that actually joined this board (after membership was
+    // validated in board:join) may broadcast cursors. This prevents a client
+    // from spoofing a boardId and leaking presence to rooms it never entered.
+    if (!this.subscriptions.get(client.id)?.has(boardId)) return;
+    // Cursors are high-frequency by nature; drop the excess instead of
+    // broadcasting an unbounded stream to the whole room.
+    if (!this.allow(client.id, 'cursor', 30, 1000)) return;
+
     client.to(this.room(boardId)).emit('presence:cursor', {
-      ...client.data.user,
-      x: Number(body.x ?? 0),
-      y: Number(body.y ?? 0),
+      ...user,
+      x: Number.isFinite(body?.x) ? Number(body.x) : 0,
+      y: Number.isFinite(body?.y) ? Number(body.y) : 0,
     });
   }
 
   handleDisconnect(client: AuthedSocket) {
     const userId = client.data.user?.userId;
     const boards = this.subscriptions.get(client.id);
+    this.releaseLimits(client.id);
 
     if (boards) {
       for (const boardId of boards) {
@@ -159,6 +177,37 @@ export class BoardGateway
     }
 
     this.logger.debug(`socket ${client.id} disconnected`);
+  }
+
+  /**
+   * Fixed-window limiter per socket and bucket. Returns false once the socket
+   * exceeds `limit` events in `windowMs`, which keeps a single client from
+   * flooding the gateway (and the database) with work.
+   */
+  private allow(
+    socketId: string,
+    bucket: string,
+    limit: number,
+    windowMs: number,
+  ) {
+    const key = `${socketId}:${bucket}`;
+    const now = Date.now();
+    const entry = this.limits.get(key);
+
+    if (!entry || entry.resetAt <= now) {
+      this.limits.set(key, { count: 1, resetAt: now + windowMs });
+      return true;
+    }
+
+    if (entry.count >= limit) return false;
+    entry.count += 1;
+    return true;
+  }
+
+  private releaseLimits(socketId: string) {
+    for (const key of this.limits.keys()) {
+      if (key.startsWith(`${socketId}:`)) this.limits.delete(key);
+    }
   }
 
   private readToken(client: Socket) {
