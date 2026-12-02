@@ -48,7 +48,7 @@ export function ProfileMenu() {
       toast.success("Your account and data were deleted");
       setPassword("");
       setConfirmingDelete(false);
-      logout();
+      await logout();
       router.push("/");
     } catch (cause) {
       // The API re-authenticates first, so a wrong password deletes nothing.
@@ -84,9 +84,9 @@ export function ProfileMenu() {
             <p className="truncate text-[10px] text-zinc-500">{user?.email}</p>
           </div>
           <button
-            onClick={() => {
+            onClick={async () => {
               setOpen(false);
-              logout();
+              await logout();
               router.push("/login");
             }}
             className="mt-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs text-zinc-300 transition hover:bg-rose-950/40 hover:text-rose-300"

@@ -65,7 +65,16 @@ export class InvitationsService {
       },
       relations: { board: true, inviter: true },
     });
-    if (pending) return toInvitationView(pending);
+    if (pending) {
+      // Re-inviting is idempotent, but the role picked this time still wins so
+      // an admin cannot silently stay a plain member.
+      const role = dto.role ?? BoardRole.Member;
+      if (pending.role !== role) {
+        pending.role = role;
+        await this.invitations.save(pending);
+      }
+      return toInvitationView(pending);
+    }
 
     const saved = await this.invitations.save(
       this.invitations.create({

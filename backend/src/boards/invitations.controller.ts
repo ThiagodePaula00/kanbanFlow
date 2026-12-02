@@ -16,7 +16,8 @@ import {
   canManageMembers,
   type BoardRequest,
 } from './board-access.guard.js';
-import type { CreateInvitationDto } from './boards.dto.js';
+// Imported as a value: Nest needs the class at runtime to validate the body.
+import { CreateInvitationDto } from './boards.dto.js';
 import { InvitationsService } from './invitations.service.js';
 
 @Controller()

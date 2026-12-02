@@ -7,21 +7,37 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
 const NO_RETRY = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"];
 
 /** Shared in-flight refresh so parallel 401s trigger a single renewal. */
-let refreshing: Promise<boolean> | null = null;
+let refreshing: {
+  promise: Promise<boolean>;
+  controller: AbortController;
+} | null = null;
 
 async function refreshSession() {
   if (!refreshing) {
-    refreshing = fetch(`${API_URL}/auth/refresh`, {
+    const controller = new AbortController();
+    const promise = fetch(`${API_URL}/auth/refresh`, {
       method: "POST",
       credentials: "include",
+      signal: controller.signal,
     })
       .then((response) => response.ok)
       .catch(() => false)
       .finally(() => {
-        refreshing = null;
+        if (refreshing?.controller === controller) refreshing = null;
       });
+    refreshing = { promise, controller };
   }
-  return refreshing;
+  return refreshing.promise;
+}
+
+/**
+ * Stops an in-flight renewal. Signing out calls this first: without it a
+ * refresh that resolves after logout would install fresh session cookies and
+ * sign the user straight back in.
+ */
+export function cancelPendingRefresh() {
+  refreshing?.controller.abort();
+  refreshing = null;
 }
 
 async function request<T>(

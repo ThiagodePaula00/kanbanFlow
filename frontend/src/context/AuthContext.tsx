@@ -7,7 +7,7 @@ import {
   useEffect,
   useState,
 } from "react";
-import { authApi, type User } from "@/src/lib/api";
+import { authApi, cancelPendingRefresh, type User } from "@/src/lib/api";
 import { connectSocket, disconnectSocket } from "@/src/lib/socket";
 
 type Credentials = { email: string; password: string };
@@ -17,7 +17,7 @@ type AuthContextValue = {
   loading: boolean;
   login: (data: Credentials) => Promise<User>;
   register: (data: Registration) => Promise<User>;
-  logout: () => void;
+  logout: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -53,11 +53,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (data: Registration) => acceptSession(await authApi.register(data)),
     [acceptSession],
   );
-  const logout = useCallback(() => {
-    // Clear the server-side cookies as well; the UI does not wait for it.
-    void authApi.logout().catch(() => undefined);
+  const logout = useCallback(async () => {
+    // Drop any in-flight renewal first, then wait for the API to clear the
+    // httpOnly cookies. Callers navigate only after this resolves, so the next
+    // page cannot read a cookie that is still alive.
+    cancelPendingRefresh();
     disconnectSocket();
     setUser(null);
+    await authApi.logout().catch(() => undefined);
   }, []);
 
   return (

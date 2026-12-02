@@ -24,9 +24,10 @@ export class UsersService {
   }
 
   findByEmail(email: string, withPassword = false) {
+    // Emails are stored bare: trim the input so a pasted address still matches.
     const query = this.users
       .createQueryBuilder('user')
-      .where('LOWER(user.email) = LOWER(:email)', { email });
+      .where("LOWER(user.email) = LOWER(:email)", { email: email.trim() });
 
     if (withPassword) query.addSelect('user.password');
     return query.getOne();

@@ -268,8 +268,8 @@ export function DesktopSidebar({
           {!collapsed && "Help & search"}
         </button>
         <button
-          onClick={() => {
-            logout();
+          onClick={async () => {
+            await logout();
             router.push("/login");
           }}
           title="Log out"

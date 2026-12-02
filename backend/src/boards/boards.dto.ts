@@ -19,6 +19,10 @@ const emptyToNull = ({ value }: { value: unknown }) =>
 const lowercase = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.toLowerCase() : value;
 
+/** Trims and lowercases an email so a pasted address still matches. */
+const normalizeEmail = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toLowerCase() : value;
+
 const toNumber = ({ value }: { value: unknown }) =>
   value === '' || value === null || value === undefined
     ? undefined
@@ -58,6 +62,7 @@ export class UpdateBoardDto {
 }
 
 export class AddMemberDto {
+  @Transform(normalizeEmail)
   @IsEmail()
   email: string;
 
@@ -67,6 +72,7 @@ export class AddMemberDto {
 }
 
 export class CreateInvitationDto {
+  @Transform(normalizeEmail)
   @IsEmail()
   email: string;
 
