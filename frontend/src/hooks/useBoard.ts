@@ -141,8 +141,11 @@ export function useBoard(boardId?: string) {
       });
     const remove = ({ id }: { id: Task["id"] }) =>
       setTasks((current) => current.filter((task) => task.id !== id));
-    const onActivity = (entry: ActivityEntry) =>
+    const onActivity = (entry: ActivityEntry) => {
+      // Guard against events for another board leaking into this feed.
+      if (entry.boardId && entry.boardId !== boardId) return;
       setActivity((current) => [entry, ...current].slice(0, 80));
+    };
 
     socket.on("task:created", upsert);
     socket.on("task:updated", upsert);

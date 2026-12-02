@@ -19,6 +19,7 @@ export type BoardMember = {
 
 export type ActivityEntry = {
   id: string;
+  boardId?: string;
   message: string;
   at: string;
   user?: {

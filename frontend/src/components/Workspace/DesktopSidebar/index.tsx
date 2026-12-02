@@ -13,6 +13,7 @@ import {
   Loader2,
   LogOut as LogOutIcon,
   Plus as PlusIcon,
+  Shield as ShieldIcon,
 } from "lucide-react";
 import { PromptDialog } from "@/src/components/ui/PromptDialog";
 import { useAuth } from "@/src/context/AuthContext";
@@ -280,6 +281,17 @@ export function DesktopSidebar({
           <LogOutIcon size={15} />
           {!collapsed && "Log out"}
         </button>
+        <Link
+          href="/privacy"
+          title="Privacy policy"
+          aria-label="Privacy policy"
+          className={`flex items-center rounded-lg text-xs text-zinc-400 hover:bg-white/5 hover:text-white ${
+            collapsed ? "size-9 justify-center" : "w-full gap-3 px-3 py-2"
+          }`}
+        >
+          <ShieldIcon size={15} />
+          {!collapsed && "Privacy policy"}
+        </Link>
       </div>
 
       <PromptDialog

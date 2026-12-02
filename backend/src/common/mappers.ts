@@ -120,6 +120,7 @@ export const toInvitationView = (invitation: Invitation) => ({
 
 export const toActivityView = (activity: Activity) => ({
   id: activity.id,
+  boardId: activity.boardId,
   action: activity.action,
   message: activity.message,
   metadata: activity.metadata ?? null,

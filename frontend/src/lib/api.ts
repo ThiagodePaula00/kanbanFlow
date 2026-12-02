@@ -201,6 +201,7 @@ export type MemberDto = {
 };
 export type ActivityLog = {
   id: string;
+  boardId?: string;
   message: string;
   at: string;
   action?: string;

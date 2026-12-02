@@ -65,18 +65,23 @@ export function ActivityFeed({
   // Live entries keep the panel current while it stays mounted.
   useEffect(() => {
     if (!boardId) return;
+    const activeBoardId = boardId;
 
     const socket = connectSocket();
-    const onNew = (entry: ActivityEntry) =>
+    const onNew = (entry: ActivityEntry) => {
+      // Ignore events that belong to another board so a shared socket never
+      // mixes activity feeds.
+      if (entry.boardId && entry.boardId !== activeBoardId) return;
       setRemote((current) => ({
-        boardId,
+        boardId: activeBoardId,
         items: [
           entry,
-          ...(current?.boardId === boardId
+          ...(current?.boardId === activeBoardId
             ? current.items
             : entriesRef.current),
         ].slice(0, 80),
       }));
+    };
 
     socket.on("activity:created", onNew);
     return () => {

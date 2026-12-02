@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import {
   Activity as ActivityIcon,
-  Command as CommandIcon,
   FileText,
   Sparkles,
 } from "lucide-react";
@@ -201,17 +200,6 @@ export default function Workspace({
             onAddColumn={() => setAddColumnOpen(true)}
           />
         </div>
-
-        <footer className="mt-4 flex items-center text-[10px] text-zinc-600">
-          <button
-            onClick={() => setCommandOpen(true)}
-            className="flex items-center gap-1.5 transition hover:text-zinc-300"
-          >
-            <CommandIcon size={12} />
-            <kbd className="rounded border border-white/10 px-1">K</kbd> Quick
-            search
-          </button>
-        </footer>
       </div>
 
       <TaskModal
